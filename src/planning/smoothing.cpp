@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <random>
 #include <utility>
 
@@ -59,8 +60,8 @@ std::vector<JointVector> shortcutPath(const std::vector<JointVector>& path,
         if (j - i < 2) continue;
 
         if (segmentFree(cur[i], cur[j], opts.edge_step, checker)) {
-            std::vector<JointVector> next(cur.begin(), cur.begin() + i + 1);
-            next.insert(next.end(), cur.begin() + j, cur.end());
+            std::vector<JointVector> next(cur.begin(), cur.begin() + static_cast<std::ptrdiff_t>(i + 1));
+            next.insert(next.end(), cur.begin() + static_cast<std::ptrdiff_t>(j), cur.end());
             cur.swap(next);
         }
     }
