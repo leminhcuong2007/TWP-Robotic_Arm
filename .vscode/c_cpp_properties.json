@@ -1,0 +1,18 @@
+{
+    "version": 4,
+    "configurations": [
+        {
+            "name": "Windows MinGW",
+            "includePath": [
+                "${workspaceFolder}/include",
+                "${workspaceFolder}/**",
+                "C:/Users/lemin/Documents/Ball_Control_ML_Stewart_Plane_ftsio/cpp_core/third_party/eigen",
+                "C:/Users/lemin/Documents/TWP-Robotic_Arm/.venv/Lib/site-packages/pybind11/include",
+                "C:/Users/lemin/AppData/Local/Python/pythoncore-3.12-64/Include"
+            ],
+            "cStandard": "c17",
+            "cppStandard": "c++17",
+            "intelliSenseMode": "windows-gcc-x64"
+        }
+    ]
+}
