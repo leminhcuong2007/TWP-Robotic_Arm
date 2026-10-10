@@ -58,6 +58,7 @@ add_library(puma_core STATIC
     src/collision/geometry.cpp
     src/collision/link_model.cpp
     src/collision/capsule_checker.cpp
+    src/collision/convex_shape.cpp
     src/planning/rrt_connect.cpp
     src/planning/smoothing.cpp
     src/planning/retime.cpp
@@ -84,6 +85,7 @@ set(PUMA_TESTS
     test_retime
     test_obstacle_course
     test_allocation
+    test_convex_shape
 )
 
 foreach(name IN LISTS PUMA_TESTS)

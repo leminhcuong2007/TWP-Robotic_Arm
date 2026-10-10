@@ -2,5 +2,8 @@
     "python.analysis.extraPaths": [
         "${workspaceFolder}/bindings_build",
         "${workspaceFolder}/python"
+    ],
+    "cmake.configureArgs": [
+        "-DPUMA_EIGEN_DIR=C:/Users/lemin/Documents/Ball_Control_ML_Stewart_Plane_ftsio/cpp_core/third_party/eigen"
     ]
 }
