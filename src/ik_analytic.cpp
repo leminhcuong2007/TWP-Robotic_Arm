@@ -86,10 +86,14 @@ using Candidates = std::array<std::vector<double>, 6>;
 
 // All values angle + 2*pi*k that lie within [lo, hi].
 void addCandidates(double angle, double lo, double hi, std::vector<double>& out) {
+    // A limit such as 266 deg can be missed by ~1e-16 after wrapping, so allow a tiny slack.
+    constexpr double kLimitSlack = 1e-9;
     const double base = wrapPi(angle);
     for (int k = -2; k <= 2; ++k) {
         const double v = base + k * kTwoPi;
-        if (v >= lo && v <= hi) out.push_back(v);
+        if (v >= lo - kLimitSlack && v <= hi + kLimitSlack) {
+            out.push_back(std::clamp(v, lo, hi));
+        }
     }
 }
 
@@ -121,6 +125,7 @@ bool sameJoints(const JointVector& a, const JointVector& b) {
 
 std::vector<JointVector> solveAnalyticIK(const Transform& target) {
     std::vector<JointVector> out;
+    if (!target.allFinite()) return out;  // reject NaN/Inf targets
 
     // This model has d6 = 0 and no theta offsets, so the flange origin is the
     // wrist center. A model with a tool offset would subtract it here first.
