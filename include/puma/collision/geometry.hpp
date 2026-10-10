@@ -7,7 +7,7 @@ namespace puma {
 using Vec3 = Eigen::Vector3d;
 
 struct Sphere {
-    Vec3 center;
+    Vec3 center = Vec3::Zero();
     double radius;
 };
 
@@ -20,9 +20,9 @@ struct Capsule {
 
 // Oriented box. Columns of `axes` are unit box axes in the world frame.
 struct Box {
-    Vec3 center;
+    Vec3 center = Vec3::Zero();
     Eigen::Matrix3d axes = Eigen::Matrix3d::Identity();
-    Vec3 half_extents;
+    Vec3 half_extents = Vec3::Zero();
 };
 
 // Distance from point p to segment ab.
