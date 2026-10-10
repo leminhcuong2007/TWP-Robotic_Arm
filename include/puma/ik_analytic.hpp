@@ -6,12 +6,20 @@
 
 namespace puma {
 
-// Closed-form IK for the PUMA 560 (spherical wrist, standard DH).
-// Returns every joint vector within limits that reaches `target`. The 8
-// arm/wrist branches can expand to more joint vectors when joints 4 and 6
-// (range ~266 deg) admit several 2*pi wraps:
-// up to 8 branches (shoulder L/R, elbow U/D, wrist N/F).
-// Empty if the target is unreachable. Each solution is verified by FK.
+// One analytic solution and its branch label:
+//   branch = shoulder * 4 + elbow * 2 + wrist
+//   shoulder: 0 = right, 1 = left
+//   elbow:    0 = up,    1 = down
+//   wrist:    0 = not flipped, 1 = flipped
+struct AnalyticSolution {
+    JointVector q;
+    int branch;  // 0..7
+};
+
+// Every joint vector within limits that reaches `target`, with its branch label.
+std::vector<AnalyticSolution> solveAnalyticIKLabeled(const Transform& target);
+
+// Same solutions without labels.
 std::vector<JointVector> solveAnalyticIK(const Transform& target);
 
 }  // namespace puma

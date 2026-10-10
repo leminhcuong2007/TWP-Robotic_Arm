@@ -123,8 +123,8 @@ bool sameJoints(const JointVector& a, const JointVector& b) {
 
 }  // namespace
 
-std::vector<JointVector> solveAnalyticIK(const Transform& target) {
-    std::vector<JointVector> out;
+std::vector<AnalyticSolution> solveAnalyticIKLabeled(const Transform& target) {
+    std::vector<AnalyticSolution> out;
     if (!target.allFinite()) return out;  // reject NaN/Inf targets
 
     // This model has d6 = 0 and no theta offsets, so the flange origin is the
@@ -141,7 +141,6 @@ std::vector<JointVector> solveAnalyticIK(const Transform& target) {
             std::array<double, 3> t{};
             if (!solveArm(p, shoulder == 1, elbow == 0, t)) continue;
 
-            // Rotation of frame 3 for this arm solution, so the wrist can be solved.
             JointVector q3 = JointVector::Zero();
             q3(0) = t[0];
             q3(1) = t[1];
@@ -154,6 +153,7 @@ std::vector<JointVector> solveAnalyticIK(const Transform& target) {
                 double t4 = 0.0, t5 = 0.0, t6 = 0.0;
                 if (!wristAngles(R36, sigma, t4, t5, t6)) continue;
 
+                const int branch = shoulder * 4 + elbow * 2 + wrist;
                 const double all[6] = {t[0], t[1], t[2], t4, t5, t6};
                 Candidates cand;
                 for (int i = 0; i < 6; ++i) {
@@ -167,13 +167,19 @@ std::vector<JointVector> solveAnalyticIK(const Transform& target) {
                 for (const JointVector& s : raw) {
                     if (!matchesTarget(s, target)) continue;
                     const bool dup = std::any_of(out.begin(), out.end(),
-                        [&](const JointVector& o) { return sameJoints(o, s); });
-                    if (!dup) out.push_back(s);
+                        [&](const AnalyticSolution& o) { return sameJoints(o.q, s); });
+                    if (!dup) out.push_back({s, branch});
                 }
             }
         }
     }
     return out;
+}
+
+std::vector<JointVector> solveAnalyticIK(const Transform& target) {
+    std::vector<JointVector> qs;
+    for (const AnalyticSolution& s : solveAnalyticIKLabeled(target)) qs.push_back(s.q);
+    return qs;
 }
 
 }  // namespace puma

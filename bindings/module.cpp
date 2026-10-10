@@ -66,6 +66,7 @@ py::dict fromTrajectory(const puma::TrajectoryResult& r) {
     d["ok"] = r.ok;
     d["reason"] = std::string(r.reason);
     d["fail_step"] = r.fail_step;
+    d["branch_switches"] = r.branch_switches;
     d["q"] = fromJointList(r.q);
     return d;
 }
