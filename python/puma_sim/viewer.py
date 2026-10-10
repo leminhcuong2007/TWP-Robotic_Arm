@@ -1,6 +1,6 @@
 """Meshcat viewer for the PUMA 560. Geometry is built once; each pose only
-updates transforms. Frame origins come from puma_core, so the drawing uses
-the same math as the core."""
+updates transforms. Frame origins and capsule endpoints come from puma_core,
+so the drawing uses the same math as the core."""
 import numpy as np
 import meshcat
 import meshcat.geometry as g
@@ -11,6 +11,10 @@ LINK_RADIUS = 0.02
 JOINT_RADIUS = 0.035
 LINK_COLOR = 0x3366CC
 JOINT_COLOR = 0x222222
+CAPSULE_COLOR = 0xFF8800
+
+# Must match LINK_RADII in include/puma/collision/link_model.hpp.
+LINK_RADII = [0.08, 0.06, 0.06, 0.05, 0.04, 0.04]
 
 
 def _rotation_from_y(direction):
@@ -26,17 +30,18 @@ def _rotation_from_y(direction):
     return np.eye(3) + s * K + (1 - c) * (K @ K)
 
 
-def _segment_matrix(p0, p1):
-    """Transform that maps a unit cylinder (height 1, along local y) onto p0 -> p1."""
+def _segment_matrix(p0, p1, radius_scale=1.0):
+    """Transform that maps a unit cylinder (height 1, along local y) onto p0 -> p1.
+    radius_scale multiplies the cylinder's radius, for drawing capsules."""
     d = p1 - p0
     length = np.linalg.norm(d)
     M = np.eye(4)
     if length < 1e-9:
-        # Zero-length link (e.g. wrist joints with no offset): hide it.
+        # Zero-length link (wrist joints with no offset): shrink it to nothing.
         M[:3, :3] = 1e-6 * np.eye(3)
         M[:3, 3] = p0
         return M
-    M[:3, :3] = _rotation_from_y(d / length) @ np.diag([1.0, length, 1.0])
+    M[:3, :3] = _rotation_from_y(d / length) @ np.diag([radius_scale, length, radius_scale])
     M[:3, 3] = 0.5 * (p0 + p1)
     return M
 
@@ -45,6 +50,12 @@ class PumaViewer:
     def __init__(self, open_browser=True):
         self.vis = meshcat.Visualizer()
         self.vis.delete()
+        for i in range(6):
+            # Capsule shell: transparent, drawn at the collision radius.
+            # Drawn first so the solid link renders on top.
+            self.vis[f"capsules/cap{i}"].set_object(
+                g.Cylinder(1.0, LINK_RADII[i]),
+                g.MeshLambertMaterial(color=CAPSULE_COLOR, transparent=True, opacity=0.25))
         for i in range(6):
             self.vis[f"links/link{i}"].set_object(
                 g.Cylinder(1.0, LINK_RADIUS), g.MeshLambertMaterial(color=LINK_COLOR))
@@ -56,8 +67,11 @@ class PumaViewer:
 
     def set_q(self, q):
         """Draw the arm at joint vector q (radians, length 6)."""
-        origins = pc.forward_all_frames(np.asarray(q, dtype=float))[:, :3, 3]
+        q = np.asarray(q, dtype=float)
+        origins = pc.forward_all_frames(q)[:, :3, 3]
+        caps = pc.link_capsules(q)  # shape (6, 2, 3): endpoints a, b per link
         for i in range(6):
+            self.vis[f"capsules/cap{i}"].set_transform(_segment_matrix(caps[i, 0], caps[i, 1]))
             self.vis[f"links/link{i}"].set_transform(_segment_matrix(origins[i], origins[i + 1]))
         for i in range(7):
             M = np.eye(4)

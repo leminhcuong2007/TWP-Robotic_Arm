@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "puma/collision/link_model.hpp"
 #include "puma/ik_analytic.hpp"
 #include "puma/ik_numeric.hpp"
 #include "puma/jacobian.hpp"
@@ -141,4 +142,16 @@ PYBIND11_MODULE(puma_core, m) {
         }
         return out;
     }, "Joint limits in radians, shape (6, 2): [min, max] per joint.");
+
+    m.def("link_capsules", [](const py::array_t<double>& q) {
+        const auto caps = puma::linkCapsules(toJoint(q));
+        py::array_t<double> out({6, 2, 3});  // per link: endpoint a, endpoint b
+        auto o = out.mutable_unchecked<3>();
+        for (py::ssize_t i = 0; i < 6; ++i)
+            for (int k = 0; k < 3; ++k) {
+                o(i, 0, k) = caps[i].a(k);
+                o(i, 1, k) = caps[i].b(k);
+            }
+        return out;
+    }, py::arg("q"), "Capsule endpoints per link, shape (6, 2, 3).");
 }
