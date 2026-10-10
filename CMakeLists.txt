@@ -69,6 +69,7 @@ set(PUMA_TESTS
     test_smoothing
     test_retime
     test_obstacle_course
+    test_allocation
 )
 
 foreach(name IN LISTS PUMA_TESTS)
