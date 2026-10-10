@@ -1,103 +1,161 @@
-# PUMA 560 Kinematics
+# PUMA 560 Kinematics, Planning, and Simulation
 
-C++ core for PUMA 560 forward kinematics, Jacobian, numerical and analytic inverse
-kinematics, and trajectories. Python (NumPy) is used through a pybind11 bridge, and
-the Python viewer uses meshcat.
+A C++17 core for the PUMA 560 arm: forward and inverse kinematics, the Jacobian,
+joint-space and Cartesian trajectories, capsule collision checking, and RRT-Connect
+planning. Python (NumPy) reaches the core through a pybind11 bridge, and a meshcat
+viewer draws the arm and its obstacles in a browser.
 
 Conventions, units, and the DH table are in [`docs/conventions.md`](docs/conventions.md).
 
-## Requirements
-
-- C++17 compiler (GCC 11 or newer, or Clang)
-- Python 3.10 or newer, with `numpy`, `pybind11`, and `meshcat`
-- Eigen 3.3 or newer (header-only). Not included in this repo.
-- Optional: `roboticstoolbox-python`, for cross-checking
-
-## Quick start
-
-1. Get Eigen and note its path, which is the folder that contains `Eigen/`:
-
-```bash
-   export EIGEN_DIR=/path/to/eigen
-```
-
-2. Install Python packages:
-
-```bash
-   python -m venv .venv
-   source .venv/bin/activate        # Windows Git Bash: source .venv/Scripts/activate
-   python -m pip install numpy pybind11 meshcat
-```
-
-3. Build the bridge module into `bindings_build/`.
-
-   Linux or macOS:
-
-```bash
-   mkdir -p bindings_build
-   g++ -std=c++17 -O2 -shared -fPIC -Iinclude -isystem "$EIGEN_DIR" \
-       $(python -m pybind11 --includes) \
-       bindings/module.cpp src/kinematics.cpp src/jacobian.cpp \
-       src/ik_numeric.cpp src/ik_analytic.cpp src/trajectory.cpp \
-       -o bindings_build/puma_core$(python3-config --extension-suffix)
-```
-
-   Windows (MinGW, Git Bash): build a `.pyd` instead. The `-shared -static` flags and
-   linking against your Python's `libs` folder are needed. The `pybind11` include path
-   comes from `python -c "import pybind11; print(pybind11.get_include())"`.
-
-4. Run the examples from the project root:
-
-```bash
-   python examples/01_forward_kinematics.py
-   python examples/02_inverse_kinematics.py
-   python examples/03_animate_trajectory.py   # opens the meshcat viewer in a browser
-```
-
-   On Windows, `python examples/...` finds the modules because each example adds
-   `bindings_build/` and `python/` to its own search path.
-
-5. Run the tests (`tests/python/test_bridge.py` needs the module in `bindings_build/`):
-
-```bash
-   python tests/python/test_bridge.py
-```
-
-## Build the C++ tests
-
-The C++ tests compile directly with `g++`, with no CMake yet:
-
-```bash
-g++ -std=c++17 -O2 -Wall -Wextra -Werror -Iinclude -isystem "$EIGEN_DIR" \
-    src/kinematics.cpp src/jacobian.cpp src/ik_numeric.cpp src/ik_analytic.cpp \
-    src/trajectory.cpp tests/test_kinematics.cpp -o /tmp/test_kinematics
-/tmp/test_kinematics
-```
-
-Swap in other test files (`test_jacobian.cpp`, `test_ik_numeric.cpp`,
-`test_ik_roundtrip.cpp`, `test_ik_special_cases.cpp`, `test_trajectory.cpp`)
-as needed.
-
-## Layout
-include/puma/ public C++ headers (the API)
-src/ C++ implementations
-bindings/ pybind11 bridge (module puma_core)
-python/puma_sim meshcat viewer and animation helpers
-examples/ runnable examples
-tests/ C++ and Python tests
-tools/ reference generator (numpy-only FK)
-docs/ conventions
-
 ## Status
 
-- Phase 1 (kinematics and simulation): forward kinematics, Jacobian, numerical and
-  analytic IK, quintic joint paths, Cartesian lines, Python bridge, and viewer.
-- Phase 2 (obstacles and planning): not started. The `CollisionChecker` interface is in
-  place, with `NullChecker` for now.
+**Phase 1 (kinematics and simulation): complete.**
+- Forward kinematics, checked against an independent numpy implementation and the
+  roboticstoolbox model to about 1e-12.
+- Geometric Jacobian, checked against finite differences.
+- Numerical IK (damped least squares with restarts) and analytic IK (spherical wrist,
+  all branches), with round-trip tests over thousands of random poses.
+- Quintic joint-space moves and Cartesian lines that count IK branch switches exactly.
+- Python bridge (`puma_core`), meshcat viewer, and examples 01 to 05.
+
+**Phase 2 (obstacles and planning): complete.**
+- Capsule link model, sphere and oriented-box obstacles, and a clearance query.
+- YAML scene files, loaded by Python and passed to C++ as arrays.
+- Collision-aware trajectories that report the first colliding link.
+- RRT-Connect in joint space, shortcut smoothing, and quintic retiming.
+- The obstacle-course boss test passes on 10 of 10 planner seeds.
+
+**Quality checks**
+- Warnings as errors (`-Wall -Wextra -Wpedantic -Werror`).
+- Optional AddressSanitizer and UBSan build (`-DPUMA_SANITIZE=ON`).
+- clang-tidy over the library sources, with the config in `.clang-tidy`.
+- An allocation test showing that forward kinematics, the Jacobian, and numerical IK
+  make no heap allocations.
+- GitHub Actions CI: a Release build with all tests, a sanitizer build, and clang-tidy.
+  All three jobs pass on `main`.
 
 ## Known limitations
 
-- The viewer draws the arm but has no scrub slider. Playback and frame stepping work.
-- `CMakeLists.txt` is not written yet. The manual `g++` commands above are the build.
-- The bridge was built and tested on Windows with MinGW and Python 3.12. Linux builds
-  use the command above and have not been tested yet.
+**Test results**
+- The Linux CI run is the authoritative result. The Windows development machine blocks
+  some newly built test programs, so not every test was run locally there.
+- `test_obstacle_course` takes several minutes. It is labeled `slow` and runs in the
+  Release job. The sanitizer job skips it with `ctest -LE slow`.
+
+**Collision and planning**
+- Collision checks use capsules for links and spheres or boxes for obstacles. These are
+  approximations of the real arm geometry.
+- Link radii in `LINK_RADII` are judgment calls, chosen to enclose the drawn links.
+  They are not measured from the hardware.
+- The boss scene's closest approach is about 0.0007 m. That's collision-free, but the
+  margin is thin, and a wider margin would be a reasonable next tuning step.
+- The planner works in joint space only. Dynamics, velocity and acceleration limits,
+  and torque limits are not modeled.
+- The box distance uses a ternary search, which assumes the distance is convex along
+  the segment. This holds for convex obstacles.
+
+**Build and tooling**
+- The Python bridge is built with a manual pybind11 command, not by CMake.
+- Benchmarks (Google Benchmark) are not written yet, so there are no timing baselines.
+- Doxygen comments are not yet on every public header.
+- Analytic IK returns `std::vector`, so it allocates by design. The allocation test
+  covers only the forward, Jacobian, and numerical paths.
+- Viewer playback has no scrub slider. Step-by-index and continuous playback work.
+
+**Platform**
+- The bridge was built and tested on Windows with MinGW and Python 3.12. Linux builds of
+  the bridge use the command below and have not been verified in CI yet.
+
+## Requirements
+
+- C++17 compiler: GCC 11 or newer, or Clang.
+- CMake 3.20 or newer.
+- Eigen 3.3 or newer (header-only). Not included in this repo.
+- Python 3.10 or newer, with `numpy`, `pybind11`, `meshcat`, and `pyyaml`.
+- Optional: `roboticstoolbox-python`, for cross-checking.
+
+## Build the C++ core and tests
+
+Point CMake at your Eigen folder (the directory that contains `Eigen/`):
+
+```bash
+cmake -S . -B build -G Ninja -DPUMA_EIGEN_DIR=/path/to/eigen
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+To run the sanitizer build and skip the slow test:
+
+```bash
+cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPUMA_SANITIZE=ON
+cmake --build build-asan
+ctest --test-dir build-asan -LE slow --output-on-failure
+```
+
+On Ubuntu, `sudo apt install cmake ninja-build libeigen3-dev` provides everything
+without `PUMA_EIGEN_DIR`.
+
+## Build the Python bridge
+
+The bridge is one module, `puma_core`, built from `bindings/module.cpp` and the core sources.
+Copy the result into `bindings_build/`, which the examples and tests read from.
+
+Linux or macOS:
+
+```bash
+mkdir -p bindings_build
+g++ -std=c++17 -O2 -shared -fPIC -Iinclude -isystem /path/to/eigen \
+    $(python -m pybind11 --includes) \
+    bindings/module.cpp src/kinematics.cpp src/jacobian.cpp src/ik_numeric.cpp \
+    src/ik_analytic.cpp src/trajectory.cpp src/collision/geometry.cpp \
+    src/collision/link_model.cpp src/collision/capsule_checker.cpp \
+    src/planning/rrt_connect.cpp src/planning/smoothing.cpp src/planning/retime.cpp \
+    -o bindings_build/puma_core$(python3-config --extension-suffix)
+```
+
+Windows (MinGW, Git Bash) produces a `.pyd` with `-shared -static`, and it must link
+against your Python's `libs` folder. Get the include paths from
+`python -c "import pybind11; print(pybind11.get_include())"` and
+`python -c "import sysconfig; print(sysconfig.get_paths()['include'])"`.
+
+## Run the examples
+
+Run from the project root. The examples need `python/` and `bindings_build/` on the
+import path.
+
+Linux or macOS:
+
+```bash
+export PYTHONPATH=python:bindings_build
+python examples/01_forward_kinematics.py
+python examples/02_inverse_kinematics.py
+python examples/03_animate_trajectory.py   # opens the meshcat viewer
+python examples/04_obstacle_scene.py       # arm turns red inside the sphere
+python examples/05_obstacle_course.py      # planned path around the obstacles
+```
+
+Windows (Git Bash): use `PYTHONPATH="python;bindings_build"` in place of the
+`export` line, since Windows separates path entries with semicolons.
+
+Examples 03 to 05 open a browser tab and wait at Enter prompts.
+
+## Run the Python tests
+
+```bash
+PYTHONPATH=python:bindings_build python tests/python/test_bridge.py
+PYTHONPATH=python:bindings_build python tests/python/test_scene.py
+PYTHONPATH=python:bindings_build python tests/python/check_pick_place.py
+```
+
+## Layout
+include/puma/ public C++ headers (the API)
+include/puma/collision/ capsule, sphere, and box geometry; the checker
+include/puma/planning/ RRT-Connect, smoothing, retiming
+src/ C++ implementations
+bindings/ pybind11 bridge (module puma_core)
+python/puma_sim/ meshcat viewer, animation, scene loader
+examples/ runnable examples 01 to 05
+scenes/ YAML obstacle scenes
+tests/ C++ tests (CTest) and Python tests
+tools/ numpy-only reference generator
+docs/ conventions
