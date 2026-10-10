@@ -40,7 +40,7 @@ void BM_Forward(benchmark::State& state) {
     const auto qs = sampleConfigs();
     std::size_t i = 0;
     for (auto _ : state) {
-        const puma::Transform T = puma::forward(qs[i++ % kCount]);
+        puma::Transform T = puma::forward(qs[i++ % kCount]);
         benchmark::DoNotOptimize(T);
     }
 }
@@ -50,7 +50,7 @@ void BM_Jacobian(benchmark::State& state) {
     const auto qs = sampleConfigs();
     std::size_t i = 0;
     for (auto _ : state) {
-        const puma::Jacobian J = puma::geometricJacobian(qs[i++ % kCount]);
+        puma::Jacobian J = puma::geometricJacobian(qs[i++ % kCount]);
         benchmark::DoNotOptimize(J);
     }
 }
@@ -65,7 +65,7 @@ void BM_NumericIK(benchmark::State& state) {
     std::size_t converged = 0;
     for (auto _ : state) {
         // Seed from a different configuration than the target's source.
-        const auto sol = puma::solveNumericIK(targets[i % kCount], qs[(i + 7) % kCount]);
+        auto sol = puma::solveNumericIK(targets[i % kCount], qs[(i + 7) % kCount]);
         converged += sol.has_value() ? 1 : 0;
         benchmark::DoNotOptimize(sol);
         ++i;
@@ -82,7 +82,7 @@ void BM_AnalyticIK(benchmark::State& state) {
 
     std::size_t i = 0;
     for (auto _ : state) {
-        const auto sols = puma::solveAnalyticIK(targets[i++ % kCount]);
+        auto sols = puma::solveAnalyticIK(targets[i++ % kCount]);
         benchmark::DoNotOptimize(sols);
     }
 }
@@ -97,7 +97,7 @@ void BM_ClearanceQuery(benchmark::State& state) {
 
     std::size_t i = 0;
     for (auto _ : state) {
-        const double c = checker.clearance(qs[i++ % kCount]);
+        double c = checker.clearance(qs[i++ % kCount]);
         benchmark::DoNotOptimize(c);
     }
 }
@@ -117,7 +117,7 @@ void BM_SegmentBoxDistance(benchmark::State& state) {
 
     std::size_t i = 0;
     for (auto _ : state) {
-        const double d = puma::segmentBoxDistance(starts[i % kCount], ends[i % kCount], box);
+        double d = puma::segmentBoxDistance(starts[i % kCount], ends[i % kCount], box);
         benchmark::DoNotOptimize(d);
         ++i;
     }
