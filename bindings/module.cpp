@@ -15,6 +15,10 @@
 #include "puma/ik_numeric.hpp"
 #include "puma/jacobian.hpp"
 #include "puma/kinematics.hpp"
+#include "puma/planning/retime.hpp"
+#include "puma/planning/rrt_connect.hpp"
+#include "puma/planning/smoothing.hpp"
+#include <cstdint>
 #include "puma/trajectory.hpp"
 #include "puma/types.hpp"
 
@@ -196,4 +200,65 @@ PYBIND11_MODULE(puma_core, m) {
         return puma::CapsuleChecker(toObstacles(spheres, boxes)).inCollision(toJoint(q));
     }, py::arg("q"), py::arg("spheres"), py::arg("boxes"),
     "True if any link penetrates any obstacle.");
+
+    // (n, 6) array to a vector of joint vectors.
+    auto toPath = [](const py::array_t<double>& a) {
+        if (a.ndim() != 2 || a.shape(1) != 6)
+            throw std::invalid_argument("path must have shape (n, 6)");
+        auto m = a.unchecked<2>();
+        std::vector<puma::JointVector> p;
+        for (py::ssize_t i = 0; i < m.shape(0); ++i) {
+            puma::JointVector q;
+            for (int j = 0; j < 6; ++j) q(j) = m(i, j);
+            p.push_back(q);
+        }
+        return p;
+    };
+
+    m.def("plan_rrt_connect", [](const py::array_t<double>& q_start,
+                                 const py::array_t<double>& q_goal,
+                                 const py::array_t<double>& spheres,
+                                 const py::array_t<double>& boxes,
+                                 std::uint32_t seed, std::size_t max_iterations,
+                                 double step, double edge_step) {
+        puma::PlanOptions o;
+        o.seed = seed;
+        o.max_iterations = max_iterations;
+        o.step = step;
+        o.edge_step = edge_step;
+        const puma::CapsuleChecker chk(toObstacles(spheres, boxes));
+        const puma::PlanResult r = puma::planRRTConnect(toJoint(q_start), toJoint(q_goal), chk, o);
+        py::dict d;
+        d["ok"] = r.ok;
+        d["reason"] = std::string(r.reason);
+        d["iterations"] = r.iterations;
+        d["path"] = fromJointList(r.path);
+        return d;
+    }, py::arg("q_start"), py::arg("q_goal"), py::arg("spheres"), py::arg("boxes"),
+    py::arg("seed") = 1, py::arg("max_iterations") = 5000,
+    py::arg("step") = 0.1, py::arg("edge_step") = 0.02,
+    "RRT-Connect in joint space. Returns dict: ok, reason, iterations, path (n, 6).");
+
+    m.def("shortcut_path", [toPath](const py::array_t<double>& path,
+                                    const py::array_t<double>& spheres,
+                                    const py::array_t<double>& boxes) {
+        const puma::CapsuleChecker chk(toObstacles(spheres, boxes));
+        return fromJointList(puma::shortcutPath(toPath(path), chk));
+    }, py::arg("path"), py::arg("spheres"), py::arg("boxes"),
+    "Random collision-free shortcuts. Returns the surviving vertices, shape (n, 6).");
+
+    m.def("retime_waypoints", [toPath](const py::array_t<double>& waypoints,
+                                       std::size_t steps,
+                                       const py::array_t<double>& spheres,
+                                       const py::array_t<double>& boxes) {
+        const puma::CapsuleChecker chk(toObstacles(spheres, boxes));
+        const puma::RetimeResult r = puma::retimeWaypoints(toPath(waypoints), steps, chk);
+        py::dict d;
+        d["ok"] = r.ok;
+        d["reason"] = std::string(r.reason);
+        d["q"] = fromJointList(r.q);
+        return d;
+    }, py::arg("waypoints"), py::arg("steps") = 100,
+       py::arg("spheres"), py::arg("boxes"),
+    "Quintic retiming through each waypoint, collision-checked. Returns dict: ok, reason, q.");
 }
