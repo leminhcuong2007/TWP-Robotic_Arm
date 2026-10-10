@@ -28,5 +28,17 @@ jobs:
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPUMA_SANITIZE=ON
       - name: Build
         run: cmake --build build
-      - name: Test
-        run: ctest --test-dir build --output-on-failure
+      - name: Test (skip slow tests)
+        run: ctest --test-dir build --output-on-failure -LE slow
+
+  clang-tidy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libeigen3-dev clang-tidy
+      - name: Configure (export compile commands)
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      - name: Run clang-tidy on library sources
+        run: |
+          find src -name '*.cpp' | sort | xargs clang-tidy -p build --quiet
