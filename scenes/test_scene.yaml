@@ -1,0 +1,10 @@
+# Obstacles in the base frame, in meters.
+# Boxes accept an optional rotation_z_deg.
+obstacles:
+  - type: sphere
+    center: [0.6, 0.3, 0.9]
+    radius: 0.1
+  - type: box
+    center: [0.0, 0.5, 0.4]
+    half_extents: [0.1, 0.1, 0.3]
+    rotation_z_deg: 30

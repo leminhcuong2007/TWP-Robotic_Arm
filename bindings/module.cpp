@@ -1,6 +1,6 @@
 // Python bridge: exposes the C++ core as the `puma_core` module.
 // Arrays are converted to and from NumPy here; the math stays in the core.
-#include "puma/dh.hpp"
+
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 
@@ -8,7 +8,9 @@
 #include <string>
 #include <vector>
 
+#include "puma/collision/capsule_checker.hpp"
 #include "puma/collision/link_model.hpp"
+#include "puma/dh.hpp"
 #include "puma/ik_analytic.hpp"
 #include "puma/ik_numeric.hpp"
 #include "puma/jacobian.hpp"
@@ -37,6 +39,33 @@ puma::Transform toTransform(const py::array_t<double>& a) {
     for (int r = 0; r < 4; ++r)
         for (int c = 0; c < 4; ++c) T(r, c) = m(r, c);
     return T;
+}
+
+std::vector<puma::Obstacle> toObstacles(const py::array_t<double>& spheres,
+                                        const py::array_t<double>& boxes) {
+    if (spheres.ndim() != 2 || spheres.shape(1) != 4)
+        throw std::invalid_argument("spheres must have shape (n, 4)");
+    if (boxes.ndim() != 2 || boxes.shape(1) != 15)
+        throw std::invalid_argument("boxes must have shape (m, 15)");
+
+    std::vector<puma::Obstacle> obs;
+    auto s = spheres.unchecked<2>();
+    for (py::ssize_t i = 0; i < s.shape(0); ++i) {
+        puma::Sphere sp;
+        sp.center = puma::Vec3(s(i, 0), s(i, 1), s(i, 2));
+        sp.radius = s(i, 3);
+        obs.push_back(sp);
+    }
+    auto b = boxes.unchecked<2>();
+    for (py::ssize_t i = 0; i < b.shape(0); ++i) {
+        puma::Box bx;
+        bx.center = puma::Vec3(b(i, 0), b(i, 1), b(i, 2));
+        for (int r = 0; r < 3; ++r)
+            for (int c = 0; c < 3; ++c) bx.axes(r, c) = b(i, 3 + 3 * r + c);
+        bx.half_extents = puma::Vec3(b(i, 12), b(i, 13), b(i, 14));
+        obs.push_back(bx);
+    }
+    return obs;
 }
 
 py::array_t<double> fromJoint(const puma::JointVector& q) {
@@ -109,8 +138,7 @@ PYBIND11_MODULE(puma_core, m) {
     "Damped least-squares IK. Returns joint array, or None if not converged.");
 
     m.def("ik_analytic", [](const py::array_t<double>& target) {
-        const auto sols = puma::solveAnalyticIK(toTransform(target));
-        return fromJointList(sols);
+        return fromJointList(puma::solveAnalyticIK(toTransform(target)));
     }, py::arg("target"),
     "All analytic IK solutions within joint limits, shape (n, 6). May be empty.");
 
@@ -119,7 +147,7 @@ PYBIND11_MODULE(puma_core, m) {
                                    std::size_t steps) {
         return fromTrajectory(puma::quinticJointPath(toJoint(q0), toJoint(q1), steps));
     }, py::arg("q0"), py::arg("q1"), py::arg("steps") = 101,
-    "Joint-space move with quintic time scaling. Returns dict: ok, reason, fail_step, q.");
+    "Joint-space move with quintic time scaling. Returns dict.");
 
     m.def("cartesian_line", [](const py::array_t<double>& q0,
                                const py::array_t<double>& target,
@@ -131,7 +159,7 @@ PYBIND11_MODULE(puma_core, m) {
         return fromTrajectory(puma::cartesianLine(toJoint(q0), toTransform(target), opts));
     }, py::arg("q0"), py::arg("target"), py::arg("steps") = 200,
     py::arg("max_joint_step") = 0.2,
-    "Straight Cartesian line to target, solved with analytic IK. Returns dict.");
+    "Straight Cartesian line to target. Returns dict with ok, reason, fail_step, branch_switches, q.");
 
     m.def("joint_limits", [] {
         py::array_t<double> out({6, 2});
@@ -154,4 +182,18 @@ PYBIND11_MODULE(puma_core, m) {
             }
         return out;
     }, py::arg("q"), "Capsule endpoints per link, shape (6, 2, 3).");
+
+    m.def("clearance", [](const py::array_t<double>& q,
+                          const py::array_t<double>& spheres,
+                          const py::array_t<double>& boxes) {
+        return puma::CapsuleChecker(toObstacles(spheres, boxes)).clearance(toJoint(q));
+    }, py::arg("q"), py::arg("spheres"), py::arg("boxes"),
+    "Smallest link-to-obstacle gap in meters. Negative means collision. +inf if no obstacles.");
+
+    m.def("in_collision", [](const py::array_t<double>& q,
+                             const py::array_t<double>& spheres,
+                             const py::array_t<double>& boxes) {
+        return puma::CapsuleChecker(toObstacles(spheres, boxes)).inCollision(toJoint(q));
+    }, py::arg("q"), py::arg("spheres"), py::arg("boxes"),
+    "True if any link penetrates any obstacle.");
 }
