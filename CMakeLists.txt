@@ -1,0 +1,86 @@
+cmake_minimum_required(VERSION 3.20)
+project(puma560 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(PUMA_WARNINGS_AS_ERRORS "Treat warnings as errors" ON)
+option(PUMA_SANITIZE "Build with AddressSanitizer and UBSan" OFF)
+set(PUMA_EIGEN_DIR "" CACHE PATH "Folder that contains the Eigen/ directory")
+
+# Eigen: either a vendored folder you point at, or an installed copy.
+if(PUMA_EIGEN_DIR)
+    add_library(puma_eigen INTERFACE)
+    target_include_directories(puma_eigen SYSTEM INTERFACE "${PUMA_EIGEN_DIR}")
+else()
+    find_package(Eigen3 3.3 REQUIRED NO_MODULE)
+    add_library(puma_eigen INTERFACE)
+    target_link_libraries(puma_eigen INTERFACE Eigen3::Eigen)
+endif()
+
+# Warnings apply to our code. Eigen headers are SYSTEM, so their warnings are not ours.
+if(MSVC)
+    add_compile_options(/W4)
+else()
+    add_compile_options(-Wall -Wextra -Wpedantic)
+    if(PUMA_WARNINGS_AS_ERRORS)
+        add_compile_options(-Werror)
+    endif()
+endif()
+
+if(PUMA_SANITIZE AND NOT MSVC)
+    add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address,undefined)
+endif()
+
+# The core library. Everything the tests and the bridge need lives here.
+add_library(puma_core STATIC
+    src/kinematics.cpp
+    src/jacobian.cpp
+    src/ik_numeric.cpp
+    src/ik_analytic.cpp
+    src/trajectory.cpp
+    src/collision/geometry.cpp
+    src/collision/link_model.cpp
+    src/collision/capsule_checker.cpp
+    src/planning/rrt_connect.cpp
+    src/planning/smoothing.cpp
+    src/planning/retime.cpp
+)
+target_include_directories(puma_core PUBLIC include)
+target_link_libraries(puma_core PUBLIC puma_eigen)
+
+# Tests: one executable per file, registered with CTest.
+enable_testing()
+
+set(PUMA_TESTS
+    test_kinematics
+    test_jacobian
+    test_ik_numeric
+    test_ik_roundtrip
+    test_ik_special_cases
+    test_trajectory
+    test_geometry
+    test_link_model
+    test_capsule_checker
+    test_collision_trajectory
+    test_planning
+    test_smoothing
+    test_retime
+    test_obstacle_course
+)
+
+foreach(name IN LISTS PUMA_TESTS)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/${name}.cpp")
+        add_executable(${name} tests/${name}.cpp)
+        target_link_libraries(${name} PRIVATE puma_core)
+        add_test(NAME ${name} COMMAND ${name})
+    endif()
+endforeach()
+
+# The kinematics test reads the reference CSV. An absolute path works from any build folder.
+if(TARGET test_kinematics)
+    target_compile_definitions(test_kinematics PRIVATE
+        PUMA_REF_CSV="${CMAKE_CURRENT_SOURCE_DIR}/tests/data/reference_fk.csv")
+endif()
