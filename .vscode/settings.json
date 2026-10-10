@@ -1,0 +1,6 @@
+{
+    "python.analysis.extraPaths": [
+        "${workspaceFolder}/bindings_build",
+        "${workspaceFolder}/python"
+    ]
+}
