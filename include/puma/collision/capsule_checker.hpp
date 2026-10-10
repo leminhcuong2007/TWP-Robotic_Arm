@@ -18,11 +18,17 @@ public:
 
     bool inCollision(const JointVector& q) const override;
 
+    // Index of the link with the deepest penetration, or -1 if no link penetrates.
+    int collidingLink(const JointVector& q) const override;
+
     // Smallest surface-to-surface gap over all links and obstacles (m).
     // Negative means penetration. +infinity when there are no obstacles.
     double clearance(const JointVector& q) const;
 
 private:
+    // Smallest gap between one capsule and any obstacle.
+    double capsuleClearance(const Capsule& c) const;
+
     std::vector<Obstacle> obs_;
 };
 

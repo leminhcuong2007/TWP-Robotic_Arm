@@ -18,6 +18,7 @@ struct TrajectoryResult {
     std::vector<JointVector> q;   // samples, filled only when ok
     std::size_t fail_step = 0;    // index of the first failing sample
     const char* reason = "";      // "collision", "unreachable", "branch jump", ...
+    int collided_link = -1;       // link (0..5) that collided, or -1
     int branch_switches = 0;      // samples whose IK branch label differs from the previous one
 };
 

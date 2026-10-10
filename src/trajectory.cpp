@@ -23,25 +23,27 @@ double fraction(std::size_t i, std::size_t steps) {
     return static_cast<double>(i) / static_cast<double>(steps - 1);
 }
 
+// Marks a result as failed at sample i and clears the path.
+TrajectoryResult failAt(std::size_t i, const char* reason, int link = -1) {
+    TrajectoryResult r;
+    r.fail_step = i;
+    r.reason = reason;
+    r.collided_link = link;
+    return r;
+}
+
 }  // namespace
 
 TrajectoryResult quinticJointPath(const JointVector& q0, const JointVector& q1,
                                   std::size_t steps, const CollisionChecker& checker) {
-    TrajectoryResult r;
-    if (steps < 2) {
-        r.reason = "need at least 2 steps";
-        return r;
-    }
+    if (steps < 2) return failAt(0, "need at least 2 steps");
 
+    TrajectoryResult r;
     r.q.reserve(steps);
     for (std::size_t i = 0; i < steps; ++i) {
         const JointVector q = q0 + (q1 - q0) * quinticS(fraction(i, steps));
-        if (checker.inCollision(q)) {
-            r.fail_step = i;
-            r.reason = "collision";
-            r.q.clear();
-            return r;
-        }
+        const int link = checker.collidingLink(q);
+        if (link >= 0) return failAt(i, "collision", link);
         r.q.push_back(q);
     }
     r.ok = true;
@@ -51,16 +53,11 @@ TrajectoryResult quinticJointPath(const JointVector& q0, const JointVector& q1,
 TrajectoryResult cartesianLine(const JointVector& q0, const Transform& target,
                                const CartesianOptions& opts,
                                const CollisionChecker& checker) {
-    TrajectoryResult r;
-    if (opts.steps < 2) {
-        r.reason = "need at least 2 steps";
-        return r;
-    }
-    if (checker.inCollision(q0)) {
-        r.fail_step = 0;
-        r.reason = "start in collision";
-        return r;
-    }
+    if (opts.steps < 2) return failAt(0, "need at least 2 steps");
+
+    // The start sample is checked too, so a failure at step 0 means the start is blocked.
+    const int start_link = checker.collidingLink(q0);
+    if (start_link >= 0) return failAt(0, "start in collision", start_link);
 
     // Position: linear. Orientation: one rotation about a fixed axis, from R0 to R1.
     const Transform T0 = forward(q0);
@@ -69,6 +66,7 @@ TrajectoryResult cartesianLine(const JointVector& q0, const Transform& target,
     const Eigen::Matrix3d R0 = T0.block<3, 3>(0, 0);
     const Eigen::AngleAxisd dR(R0.transpose() * target.block<3, 3>(0, 0));
 
+    TrajectoryResult r;
     r.q.push_back(q0);
     JointVector prev = q0;
     int prev_branch = -1;  // -1 until the first IK sample sets the baseline
@@ -82,13 +80,7 @@ TrajectoryResult cartesianLine(const JointVector& q0, const Transform& target,
             R0 * Eigen::AngleAxisd(s * dR.angle(), dR.axis()).toRotationMatrix();
 
         const std::vector<AnalyticSolution> cands = solveAnalyticIKLabeled(Ti);
-        if (cands.empty()) {
-            r.fail_step = i;
-            r.reason = "unreachable";
-            r.q.clear();
-            r.branch_switches = 0;
-            return r;
-        }
+        if (cands.empty()) return failAt(i, "unreachable");
 
         // Pick the solution closest to the previous sample, so joints never flip.
         const AnalyticSolution* best = &cands[0];
@@ -101,20 +93,10 @@ TrajectoryResult cartesianLine(const JointVector& q0, const Transform& target,
             }
         }
 
-        if (best_d > opts.max_joint_step) {
-            r.fail_step = i;
-            r.reason = "branch jump";
-            r.q.clear();
-            r.branch_switches = 0;
-            return r;
-        }
-        if (checker.inCollision(best->q)) {
-            r.fail_step = i;
-            r.reason = "collision";
-            r.q.clear();
-            r.branch_switches = 0;
-            return r;
-        }
+        if (best_d > opts.max_joint_step) return failAt(i, "branch jump");
+
+        const int link = checker.collidingLink(best->q);
+        if (link >= 0) return failAt(i, "collision", link);
 
         // Count an exact branch switch: the chosen solution's label changed.
         if (prev_branch >= 0 && best->branch != prev_branch) ++r.branch_switches;
