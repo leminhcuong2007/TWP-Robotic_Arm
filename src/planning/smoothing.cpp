@@ -27,7 +27,7 @@ std::vector<JointVector> densify(const std::vector<JointVector>& p, double edge_
         const double d = (p[i + 1] - p[i]).cwiseAbs().maxCoeff();
         const int n = std::max(1, static_cast<int>(std::ceil(d / edge_step)));
         for (int k = 0; k < n; ++k)
-            out.push_back(p[i] + (p[i + 1] - p[i]) * (static_cast<double>(k) / n));
+            out.emplace_back(p[i] + (p[i + 1] - p[i]) * (static_cast<double>(k) / n));
     }
     out.push_back(p.back());
     return out;

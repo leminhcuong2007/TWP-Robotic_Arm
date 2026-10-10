@@ -168,7 +168,7 @@ std::vector<AnalyticSolution> solveAnalyticIKLabeled(const Transform& target) {
                     if (!matchesTarget(s, target)) continue;
                     const bool dup = std::any_of(out.begin(), out.end(),
                         [&](const AnalyticSolution& o) { return sameJoints(o.q, s); });
-                    if (!dup) out.push_back({s, branch});
+                    if (!dup) out.emplace_back(AnalyticSolution{s, branch});
                 }
             }
         }

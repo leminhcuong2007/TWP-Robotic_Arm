@@ -55,7 +55,7 @@ long extend(Tree& t, const JointVector& q, const PlanOptions& o, const Collision
     const std::size_t i = nearest(t, q);
     const JointVector qn = steer(t[i].q, q, o.step);
     if (!edgeFree(t[i].q, qn, o.edge_step, c)) return -1;
-    t.push_back({qn, static_cast<long>(i)});
+    t.emplace_back(Node{qn, static_cast<long>(i)});
     return static_cast<long>(t.size()) - 1;
 }
 
@@ -82,7 +82,7 @@ std::vector<JointVector> densify(const std::vector<JointVector>& p, double edge_
     for (std::size_t i = 0; i + 1 < p.size(); ++i) {
         const int n = std::max(1, static_cast<int>(std::ceil(infNorm(p[i], p[i + 1]) / edge_step)));
         for (int k = 0; k < n; ++k)
-            out.push_back(p[i] + (p[i + 1] - p[i]) * (static_cast<double>(k) / n));
+            out.emplace_back(p[i] + (p[i + 1] - p[i]) * (static_cast<double>(k) / n));
     }
     out.push_back(p.back());
     return out;
