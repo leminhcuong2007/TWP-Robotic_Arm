@@ -42,3 +42,21 @@ jobs:
       - name: Run clang-tidy on library sources
         run: |
           find src -name '*.cpp' | sort | xargs clang-tidy -p build --quiet
+
+  benchmarks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libeigen3-dev
+      - name: Configure with benchmarks
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPUMA_BUILD_BENCHMARKS=ON
+      - name: Build benchmarks
+        run: cmake --build build --target bench_core
+      - name: Run benchmarks
+        run: ./build/bench_core --benchmark_out=bench.json --benchmark_out_format=json
+      - name: Upload results
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: bench.json

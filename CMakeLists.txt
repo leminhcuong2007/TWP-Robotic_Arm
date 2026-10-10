@@ -7,6 +7,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(PUMA_WARNINGS_AS_ERRORS "Treat warnings as errors" ON)
 option(PUMA_SANITIZE "Build with AddressSanitizer and UBSan" OFF)
+option(PUMA_BUILD_BENCHMARKS "Build Google Benchmark micro-benchmarks" OFF)
 set(PUMA_EIGEN_DIR "" CACHE PATH "Folder that contains the Eigen/ directory")
 
 # Eigen: either a vendored folder you point at, or an installed copy.
@@ -17,6 +18,19 @@ else()
     find_package(Eigen3 3.3 REQUIRED NO_MODULE)
     add_library(puma_eigen INTERFACE)
     target_link_libraries(puma_eigen INTERFACE Eigen3::Eigen)
+endif()
+
+# Google Benchmark is fetched here, before the strict warning flags below,
+# so its own sources are not built with -Werror.
+if(PUMA_BUILD_BENCHMARKS)
+    include(FetchContent)
+    FetchContent_Declare(googlebenchmark
+        GIT_REPOSITORY https://github.com/google/benchmark.git
+        GIT_TAG v1.8.3)
+    set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+    set(BENCHMARK_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+    set(BENCHMARK_DOWNLOAD_DEPENDENCIES OFF CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(googlebenchmark)
 endif()
 
 # Warnings apply to our code. Eigen headers are SYSTEM, so their warnings are not ours.
@@ -84,4 +98,13 @@ endforeach()
 if(TARGET test_kinematics)
     target_compile_definitions(test_kinematics PRIVATE
         PUMA_REF_CSV="${CMAKE_CURRENT_SOURCE_DIR}/tests/data/reference_fk.csv")
+endif()
+
+# The slow boss test is excluded from the sanitizer job with: ctest -LE slow
+set_tests_properties(test_obstacle_course PROPERTIES LABELS slow)
+
+# Benchmarks: only when PUMA_BUILD_BENCHMARKS=ON.
+if(PUMA_BUILD_BENCHMARKS)
+    add_executable(bench_core benchmark/bench_core.cpp)
+    target_link_libraries(bench_core PRIVATE puma_core benchmark::benchmark)
 endif()
