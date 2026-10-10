@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <random>
+#include <utility>
 
 namespace puma {
 namespace {
@@ -39,12 +40,11 @@ double pathLength(const std::vector<JointVector>& path) {
     return len;
 }
 
-std::vector<JointVector> smoothPath(const std::vector<JointVector>& path,
-                                    const CollisionChecker& checker,
-                                    const SmoothOptions& opts) {
+std::vector<JointVector> shortcutPath(const std::vector<JointVector>& path,
+                                      const CollisionChecker& checker,
+                                      const SmoothOptions& opts) {
     if (path.size() < 3) return path;
 
-    // Validate the input: every sample free, every step within edge_step.
     for (const JointVector& q : path) {
         if (checker.collidingLink(q) >= 0) return path;
     }
@@ -53,21 +53,26 @@ std::vector<JointVector> smoothPath(const std::vector<JointVector>& path,
     std::mt19937 rng(opts.seed);
 
     for (std::size_t a = 0; a < opts.attempts && cur.size() >= 3; ++a) {
-        // Pick i < j with at least one sample between them.
         std::uniform_int_distribution<std::size_t> pick(0, cur.size() - 1);
         std::size_t i = pick(rng), j = pick(rng);
         if (i > j) std::swap(i, j);
         if (j - i < 2) continue;
 
         if (segmentFree(cur[i], cur[j], opts.edge_step, checker)) {
-            // Keep samples 0..i and j..end; drop the detour between them.
             std::vector<JointVector> next(cur.begin(), cur.begin() + i + 1);
             next.insert(next.end(), cur.begin() + j, cur.end());
             cur.swap(next);
         }
     }
+    return cur;
+}
 
-    return densify(cur, opts.edge_step);
+std::vector<JointVector> smoothPath(const std::vector<JointVector>& path,
+                                    const CollisionChecker& checker,
+                                    const SmoothOptions& opts) {
+    const std::vector<JointVector> verts = shortcutPath(path, checker, opts);
+    if (verts.size() < 2) return path;
+    return densify(verts, opts.edge_step);
 }
 
 }  // namespace puma
