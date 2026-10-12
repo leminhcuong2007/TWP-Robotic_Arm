@@ -10,7 +10,9 @@
 
 #include "puma/collision/capsule_checker.hpp"
 #include "puma/collision/link_model.hpp"
+#include "puma/collision/convex_shape.hpp"
 #include "puma/dh.hpp"
+#include <variant>
 #include "puma/ik_analytic.hpp"
 #include "puma/ik_numeric.hpp"
 #include "puma/jacobian.hpp"
@@ -261,4 +263,29 @@ PYBIND11_MODULE(puma_core, m) {
     }, py::arg("waypoints"), py::arg("steps") = 100,
        py::arg("spheres"), py::arg("boxes"),
     "Quintic retiming through each waypoint, collision-checked. Returns dict: ok, reason, q.");
+
+    m.def("probe_box_intersects", [](const py::array_t<double>& probe,
+                                     const py::array_t<double>& spheres,
+                                     const py::array_t<double>& boxes) {
+        if (probe.ndim() != 1 || probe.shape(0) != 15)
+            throw std::invalid_argument("probe must have shape (15,)");
+        auto p = probe.unchecked<1>();
+        puma::Box pb;
+        pb.center = puma::Vec3(p(0), p(1), p(2));
+        for (int r = 0; r < 3; ++r)
+            for (int c = 0; c < 3; ++c) pb.axes(r, c) = p(3 + 3 * r + c);
+        pb.half_extents = puma::Vec3(p(12), p(13), p(14));
+        const puma::ConvexShape shape = puma::ConvexShape::makeBox(pb);
+
+        for (const puma::Obstacle& o : toObstacles(spheres, boxes)) {
+            const puma::ConvexShape part =
+                std::holds_alternative<puma::Sphere>(o)
+                    ? puma::ConvexShape::makeSphere(std::get<puma::Sphere>(o).center,
+                                                    std::get<puma::Sphere>(o).radius)
+                    : puma::ConvexShape::makeBox(std::get<puma::Box>(o));
+            if (puma::convexIntersect(shape, part)) return true;
+        }
+        return false;
+    }, py::arg("probe"), py::arg("spheres"), py::arg("boxes"),
+    "True if the oriented box touches any sphere or box piece.");
 }
