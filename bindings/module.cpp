@@ -13,6 +13,9 @@
 #include "puma/collision/convex_shape.hpp"
 #include "puma/dh.hpp"
 #include <variant>
+#include <pybind11/stl.h>
+#include "puma/collision/compound_obstacle.hpp"
+#include "shape_io.hpp"
 #include "puma/ik_analytic.hpp"
 #include "puma/ik_numeric.hpp"
 #include "puma/jacobian.hpp"
@@ -288,4 +291,38 @@ PYBIND11_MODULE(puma_core, m) {
         return false;
     }, py::arg("probe"), py::arg("spheres"), py::arg("boxes"),
     "True if the oriented box touches any sphere or box piece.");
+
+    // ---- Convex shapes, compounds, and distance, for the test-scene viewer ----
+    py::class_<puma::ConvexShape>(m, "ConvexShape")
+        .def_static("sphere", [](const py::array_t<double>& c, double r) {
+            return puma::ConvexShape::makeSphere(puma_bind::toVec3(c), r);
+        }, py::arg("center"), py::arg("radius"), "Sphere shape.")
+        .def_static("capsule", [](const py::array_t<double>& a, const py::array_t<double>& b,
+                                  double r) {
+            return puma::ConvexShape::makeCapsule(puma_bind::toVec3(a), puma_bind::toVec3(b), r);
+        }, py::arg("a"), py::arg("b"), py::arg("radius"), "Capsule shape.")
+        .def_static("box", [](const py::array_t<double>& row) {
+            return puma::ConvexShape::makeBox(puma_bind::toBox15(row));
+        }, py::arg("row"), "Oriented box from a 15-vector (center, axes, half-extents).")
+        .def_static("hull", [](const py::array_t<double>& pts) {
+            return puma::ConvexShape::makeHull(puma_bind::toPoints(pts));
+        }, py::arg("points"), "Convex hull shape from an (n, 3) array of points.");
+
+    m.def("shape_intersect", [](const puma::ConvexShape& a, const puma::ConvexShape& b) {
+        return puma::convexIntersect(a, b);
+    }, py::arg("a"), py::arg("b"), "True if two convex shapes overlap or touch.");
+
+    m.def("shape_distance", [](const puma::ConvexShape& a, const puma::ConvexShape& b) {
+        return puma::convexDistance(a, b);
+    }, py::arg("a"), py::arg("b"), "Separation between two convex shapes (m), 0 if touching.");
+
+    m.def("compound_intersect", [](const puma::ConvexShape& s,
+                                   const std::vector<puma::ConvexShape>& pieces) {
+        return puma::compoundIntersect(s, puma::makeCompound("py", pieces));
+    }, py::arg("shape"), py::arg("pieces"), "True if the shape touches any piece.");
+
+    m.def("compound_distance", [](const puma::ConvexShape& s,
+                                  const std::vector<puma::ConvexShape>& pieces) {
+        return puma::compoundDistance(s, puma::makeCompound("py", pieces));
+    }, py::arg("shape"), py::arg("pieces"), "Smallest separation from the shape to any piece (m).");
 }
