@@ -4,3 +4,6 @@ __pycache__/
 *.egg-info/
 *.pyc
 bindings_build/
+*.blend1
+*.blend2
+docs/obstacle_course.html
