@@ -20,8 +20,7 @@ else()
     target_link_libraries(puma_eigen INTERFACE Eigen3::Eigen)
 endif()
 
-# Google Benchmark is fetched here, before the strict warning flags below,
-# so its own sources are not built with -Werror.
+# Google Benchmark is fetched before the strict warning flags, so its sources are not built with -Werror.
 if(PUMA_BUILD_BENCHMARKS)
     include(FetchContent)
     FetchContent_Declare(googlebenchmark
@@ -59,6 +58,7 @@ add_library(puma_core STATIC
     src/collision/link_model.cpp
     src/collision/capsule_checker.cpp
     src/collision/convex_shape.cpp
+    src/collision/compound_obstacle.cpp
     src/planning/rrt_connect.cpp
     src/planning/smoothing.cpp
     src/planning/retime.cpp
@@ -86,6 +86,8 @@ set(PUMA_TESTS
     test_obstacle_course
     test_allocation
     test_convex_shape
+    test_convex_distance
+    test_compound
 )
 
 foreach(name IN LISTS PUMA_TESTS)

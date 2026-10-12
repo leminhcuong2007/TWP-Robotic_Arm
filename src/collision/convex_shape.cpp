@@ -1,9 +1,10 @@
 #include "puma/collision/convex_shape.hpp"
 
-#include <Eigen/Geometry>  // Vector3d::cross()
-
+#include <cmath>
 #include <cstddef>
 #include <utility>
+
+#include <Eigen/Dense>  // LU solve for the distance query, Vector3d::cross()
 
 namespace puma {
 
@@ -35,6 +36,13 @@ ConvexShape ConvexShape::makeHull(std::vector<Vec3> vertices) {
     ConvexShape s;
     s.kind_ = Kind::Hull;
     s.pts_ = std::move(vertices);
+    return s;
+}
+
+ConvexShape ConvexShape::makeUnion(std::vector<ConvexShape> parts) {
+    ConvexShape s;
+    s.kind_ = Kind::Union;
+    s.parts_ = std::move(parts);
     return s;
 }
 
@@ -72,21 +80,37 @@ Vec3 ConvexShape::support(const Vec3& dir) const {
             }
             return pts_[best];
         }
+        case Kind::Union: {
+            if (parts_.empty()) return Vec3::Zero();
+            Vec3 best = parts_[0].support(dir);
+            double best_dot = best.dot(dir);
+            for (std::size_t i = 1; i < parts_.size(); ++i) {
+                const Vec3 p = parts_[i].support(dir);
+                const double d = p.dot(dir);
+                if (d > best_dot) {
+                    best_dot = d;
+                    best = p;
+                }
+            }
+            return best;
+        }
     }
     return Vec3::Zero();
 }
 
 namespace {
 
-constexpr double kEps2 = 1e-24;   // squared length treated as zero
-constexpr int kMaxIterations = 64;
+constexpr double kEps2 = 1e-24;          // squared length treated as zero
+constexpr int kMaxIterations = 64;       // overlap test
+constexpr int kMaxDistIterations = 128;  // distance test
+constexpr double kDistTol = 1e-12;       // convergence tolerance on squared distance
 
 Vec3 minkowskiSupport(const ConvexShape& a, const ConvexShape& b, const Vec3& dir) {
     return a.support(dir) - b.support(-dir);
 }
 
-// GJK simplex handling. s[0] is the newest point. Each helper returns true when
-// the origin is enclosed by the simplex, otherwise it updates s and the search direction d.
+// GJK simplex handling for the overlap test. s[0] is the newest point.
+// Each helper returns true when the origin is enclosed, otherwise it updates s and d.
 
 bool handleLine(std::vector<Vec3>& s, Vec3& d) {
     const Vec3 A = s[0];
@@ -96,7 +120,6 @@ bool handleLine(std::vector<Vec3>& s, Vec3& d) {
     if (AB.dot(AO) > 0.0) {
         d = AB.cross(AO).cross(AB);
         if (d.squaredNorm() > kEps2) return false;
-        // Origin lies on the line through A and B. Between A and B means contact.
         const double t = AO.dot(AB) / AB.squaredNorm();
         if (t >= 0.0 && t <= 1.0) return true;
         s = {A};
@@ -149,7 +172,6 @@ bool handleTetra(std::vector<Vec3>& s, Vec3& d) {
     const Vec3 AC = C - A;
     const Vec3 AD = D - A;
 
-    // Each face normal points away from the vertex opposite that face.
     Vec3 nABC = AB.cross(AC);
     if (nABC.dot(AD) > 0.0) nABC = -nABC;
     Vec3 nACD = AC.cross(AD);
@@ -172,6 +194,52 @@ bool handleTetra(std::vector<Vec3>& s, Vec3& d) {
     return true;  // origin is inside the tetrahedron
 }
 
+// Closest point to the origin on the affine hull of one subset of simplex points,
+// accepted only if its barycentric weights are all non-negative (it lies in the subset).
+struct SubsetClosest {
+    bool valid = false;
+    Vec3 point = Vec3::Zero();
+    unsigned mask = 0;
+};
+
+SubsetClosest closestOnSubset(const std::vector<Vec3>& s, unsigned mask) {
+    SubsetClosest out;
+    std::vector<std::size_t> idx;
+    for (std::size_t i = 0; i < s.size(); ++i) {
+        if (mask & (1u << static_cast<unsigned>(i))) idx.push_back(i);
+    }
+    const Eigen::Index k = static_cast<Eigen::Index>(idx.size());
+    const Eigen::Index n = k + 1;
+
+    // KKT system for: minimize |sum lambda_i p_i|^2 subject to sum lambda_i = 1.
+    Eigen::MatrixXd A = Eigen::MatrixXd::Zero(n, n);
+    for (Eigen::Index r = 0; r < k; ++r) {
+        for (Eigen::Index c = 0; c < k; ++c) {
+            A(r, c) = s[idx[static_cast<std::size_t>(r)]].dot(s[idx[static_cast<std::size_t>(c)]]);
+        }
+        A(r, k) = 1.0;
+        A(k, r) = 1.0;
+    }
+    Eigen::VectorXd rhs = Eigen::VectorXd::Zero(n);
+    rhs(k) = 1.0;
+
+    Eigen::FullPivLU<Eigen::MatrixXd> lu(A);
+    if (lu.rank() < n) return out;  // affinely dependent: a smaller subset covers it
+
+    const Eigen::VectorXd sol = lu.solve(rhs);
+    for (Eigen::Index i = 0; i < k; ++i) {
+        if (sol(i) < -1e-12) return out;  // closest point lies outside this face
+    }
+    Vec3 p = Vec3::Zero();
+    for (Eigen::Index i = 0; i < k; ++i) {
+        p += sol(i) * s[idx[static_cast<std::size_t>(i)]];
+    }
+    out.valid = true;
+    out.point = p;
+    out.mask = mask;
+    return out;
+}
+
 }  // namespace
 
 bool convexIntersect(const ConvexShape& a, const ConvexShape& b) {
@@ -181,9 +249,9 @@ bool convexIntersect(const ConvexShape& a, const ConvexShape& b) {
     d = -s[0];
 
     for (int it = 0; it < kMaxIterations; ++it) {
-        if (d.squaredNorm() <= kEps2) return true;  // origin lies on the simplex
+        if (d.squaredNorm() <= kEps2) return true;
         const Vec3 p = minkowskiSupport(a, b, d);
-        if (p.dot(d) < 0.0) return false;           // a separating direction exists
+        if (p.dot(d) < 0.0) return false;
         s.insert(s.begin(), p);
 
         bool enclosed = false;
@@ -197,6 +265,42 @@ bool convexIntersect(const ConvexShape& a, const ConvexShape& b) {
         if (enclosed) return true;
     }
     return true;  // unresolved search: report contact, the safe answer
+}
+
+double convexDistance(const ConvexShape& a, const ConvexShape& b) {
+    // GJK on the Minkowski difference, tracking the point v of the simplex closest to the origin.
+    // Each step adds a support point and keeps the smallest subset that still holds the closest point.
+    std::vector<Vec3> s{minkowskiSupport(a, b, Vec3::UnitX())};
+    Vec3 v = s[0];
+
+    for (int it = 0; it < kMaxDistIterations; ++it) {
+        const double vv = v.squaredNorm();
+        if (vv <= kEps2) return 0.0;  // origin lies in the difference: overlap
+
+        const Vec3 w = minkowskiSupport(a, b, -v);
+        // w minimizes v.x over the set, so every point of the set has v.x >= v.w.
+        // If v.w is already close to |v|^2, the distance is |v| and no step can improve it.
+        if (vv - v.dot(w) <= kDistTol * (1.0 + vv)) return std::sqrt(vv);
+
+        s.push_back(w);
+        const unsigned full = (1u << static_cast<unsigned>(s.size())) - 1u;
+        SubsetClosest best;
+        for (unsigned m = 1; m <= full; ++m) {
+            const SubsetClosest c = closestOnSubset(s, m);
+            if (c.valid && (!best.valid || c.point.squaredNorm() < best.point.squaredNorm())) {
+                best = c;
+            }
+        }
+        if (!best.valid) return std::sqrt(vv);
+
+        std::vector<Vec3> next;
+        for (std::size_t i = 0; i < s.size(); ++i) {
+            if (best.mask & (1u << static_cast<unsigned>(i))) next.push_back(s[i]);
+        }
+        s.swap(next);
+        v = best.point;
+    }
+    return std::sqrt(v.squaredNorm());
 }
 
 }  // namespace puma
