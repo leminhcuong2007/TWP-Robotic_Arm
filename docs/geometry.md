@@ -10,14 +10,36 @@ Sources:
 
 ## Kinematic dimensions (already in `dh.hpp`)
 
-| Quantity | Drawing (in) | Meters used | Source | Note |
-|---|---|---|---|---|
-| Pedestal, base to shoulder axis (d1) | 26.45 | 0.67183 | Drawing, Toolbox | Matches exactly |
-| Upper arm length (a2) | 17.00 | 0.4318 | Drawing, Toolbox | Matches exactly |
-| Forearm length (d4) | 17.05 | 0.4318 | Drawing (17.05), Toolbox (17.00) | Toolbox value used; 1.3 mm difference |
-| Elbow offset (d3) | 5.9 | 0.15005 | Toolbox (5.908 in) | Drawing rounds to 5.9 |
-| Wrist offset (a3) | not labeled | 0.0203 | Toolbox (0.80 in) | Not on the drawing |
-| Wrist center to tool flange | 2.20 | 0 in model | Drawing | **Not in kinematics**: DH places the tool at the wrist center (d6 = 0), as in the toolbox |
+Joint 2
+ | Component | Frame | Length along link (mm) | Width (mm) | Depth (mm) | Status |
+ |---|---|---|---|---|---|
+-| Base plate | world | 431.8 (x) | 406.4 (y) | 38.1 (z) | Drawing for footprint, height **estimated** |
++| Base disk | world | 300 (dia.) | 300 (dia.) | 2 (z) | **Measured**: solid cylinder, r 150, z 0 to 2; static, does not rotate |
+ | Pedestal column | world | 671.83 (z, to shoulder) | 150 | 150 | Column width **estimated**; 150 is ambiguous (see below) |
+-| Shoulder body (link 1) | frame 1 | 228.6 | 203.2 | 203.2 | **Estimated** from the front and side views |
++| Joint 1 lower body (link 1) | frame 1 | 400 (z, 0 to 400) | 150 (dia.) | 150 (dia.) | **Measured**: solid cylinder, r 75, z 0 to 400; rotates with q1 |
++| Joint 1 upper ring (link 1) | frame 1 | 100 (z, 400 to 500) | 150 (dia.) | 150 (dia.) | **Measured**: ring, r 60 to 75, z 400 to 500; rotates with q1; bore filled for collision |
+
+Joint 2:
+| Component | Frame | Length along link (mm) | Width (mm) | Depth (mm) | Status |
+ |---|---|---|---|---|---|
+-| Upper arm (link 2) | frame 2 | 431.8 | 101.6 (tapers to 76.2) | 88.9 | Length **drawing**; cross-section **estimated** |
++| Link 2 part 1 | frame 2 | 100 (z, 0 to 100) | 120 (dia.) | 120 (dia.) | **Measured**: solid cylinder, x²+y² ≤ 60², origin at link 2 frame; rotates with q2 |
++| Link 2 part 2 | frame 2 | 100 (z, 100 to 200) | 150 (dia.) | 150 (dia.) | **Measured**: solid cylinder, x²+y² ≤ 75², origin at link 2 frame; rotates with q2 |
++| Link 2 part 3 | frame 2 | 400 (y, -100 to 300) | 150 (dia.) | 150 (dia.) | **Measured**: solid cylinder, (x-200)²+z² ≤ 75², axis along y; rotates with q2 |
+
+Joint 3:
+ | Component | Frame | Length along link (mm) | Width (mm) | Depth (mm) | Status |
+ |---|---|---|---|---|---|
++| Link 3 plate | frame 3 | 725 (profile span, derived) | 300 (max, circle 1 dia.) | 100 (thickness) | **Measured**: plate in the xz plane, thickness 100; circle 1 r 150 with concentric hole 75 (**unit to confirm**); circle 2 r 75 with concentric hole 50 (**unit to confirm**); centers 500 apart; outer boundary is the convex hull of the two circles via the two outer tangents; rotates with q3 (**axis to confirm**) |
+
+Joint 4:
+ | Component | Frame | Length along link (mm) | Width (mm) | Depth (mm) | Status |
+ |---|---|---|---|---|---|
+-| Link 4 plate | frame 4 | 221 (x, -21 to 200, derived) | 100 (y, -50 to 50, derived) | 40 (z, thickness) | **Measured**: right trapezoid, parallel sides 100 (at x 0) and 40 (at x 200), 200 apart; arc R 70 bulges outward on the 100 mm side, chord 100, arc center at x 49 (derived); hole r 25 centered at (20, -10) through the thickness; hole r 10 at the diagonal intersection (142.9, 0) (**reading to confirm**); rotates with q4 |
++| Link 4 plate | frame 4 | 221 (x, -21 to 200, derived) | 100 (y, -50 to 50, derived) | 40 (z, 0 to 40) | **Measured**: right trapezoid in xy, parallel sides 100 (at x 0) and 40 (at x 200), 200 apart; arc R 70 bulges outward on the 100 mm side, chord 100, arc center at x 49 (derived); through hole r 25, axis along z, centered at (20, -10); blind hole r 10, axis along x, entering the x = 200 end face at its midpoint (y 0, z 20), depth 40 (x 160 to 200); rotates with q4 (**axis to confirm**) |
+
+
 
 The 2.20 in tool offset is a known difference. It affects where the tool tip is, not
 the joint solutions. Adding it would change the kinematics, so it stays out until we
