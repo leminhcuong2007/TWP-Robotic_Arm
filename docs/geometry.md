@@ -10,7 +10,7 @@ Sources:
 
 ## Kinematic dimensions (already in `dh.hpp`)
 
-Joint 2
+Joint 1:
  | Component | Frame | Length along link (mm) | Width (mm) | Depth (mm) | Status |
  |---|---|---|---|---|---|
 -| Base plate | world | 431.8 (x) | 406.4 (y) | 38.1 (z) | Drawing for footprint, height **estimated** |
@@ -56,7 +56,7 @@ size along the frame axes: x along the link, y and z across it.
 | Pedestal column | world | 26.45 (z, to shoulder) | 5.9 | 5.9 | Column width **estimated**; 5.9 is ambiguous (see below) |
 | Shoulder body (link 1) | frame 1 | 9.0 | 8.0 | 8.0 | **Estimated** from the front and side views |
 | Upper arm (link 2) | frame 2 | 17.00 | 4.0 (tapers to 3.0) | 3.5 | Length **drawing**; cross-section **estimated** |
-| Elbow housing (link 3) | frame 3 | 5.9 | 4.0 | 4.0 | Length **toolbox**; cross-section **estimated** |
+| Link 3 plate | frame 3 | 725 (x, -150 to 575, derived) | 300 (max, circle 1 dia.) | 100 (y, 200 to 300) | **Measured**: plate in the xz plane of frame 3; circle 1 r 150 with concentric hole r 75 at the origin; circle 2 r 75 with concentric hole r 50 at x 500 (confirmed +x); outline is the convex hull of the two circles; rotates with q2 about the frame y axis |
 | Forearm (link 4) | frame 4 | 17.05 | 3.0 (tapers to 2.2) | 3.0 | Length **drawing**; cross-section **estimated** |
 | Wrist housing (links 5, 6) | frame 5 | 9.2 | 5.5 | 5.5 | 9.2 and 5.5 **drawing** (side view); length axis **estimated** |
 | Tool flange | frame 6 | 2.2 | 3.2 (diameter) | 3.2 | Diameter and height **drawing**; modeled as a box |
