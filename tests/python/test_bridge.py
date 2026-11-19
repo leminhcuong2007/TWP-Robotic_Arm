@@ -15,14 +15,16 @@ fk_err = max(np.abs(pc.forward(row[:6]) - row[6:].reshape(4, 4)).max() for row i
 print(f"forward max error: {fk_err:.3e}")
 assert fk_err < 1e-9, "FK mismatch"
 
-# 2. Numerical IK: from a seed near the true joints, the returned solution reproduces the pose.
+# 2. Numerical IK: targets are poses inside the joint limits, solved from a nearby seed.
 #    A solution with different joints but the same pose is accepted.
+lim = pc.joint_limits()                      # (6, 2): [min, max] per joint, in rad
 rng = np.random.default_rng(0)
 ik_bad = 0
 ik_none = 0
-for row in ref[:300]:
-    T = pc.forward(row[:6])
-    seed = row[:6] + rng.normal(0.0, 0.05, 6)
+for _ in range(300):
+    q_true = lim[:, 0] + rng.uniform(0.0, 1.0, 6) * (lim[:, 1] - lim[:, 0])
+    T = pc.forward(q_true)
+    seed = np.clip(q_true + rng.normal(0.0, 0.05, 6), lim[:, 0], lim[:, 1])
     sol = pc.ik_numeric(T, seed)
     if sol is None:
         ik_none += 1

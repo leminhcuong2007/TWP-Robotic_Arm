@@ -1,16 +1,18 @@
 #!/usr/bin/env python
 """Check the planned obstacle-course motion, densified between samples.
 
-The planner and retimer check only the samples they produce. The arm can pass
-through an obstacle between two samples, so this script interpolates the path
-10x in joint space and checks every point. Times match the exported HTML:
-the export shows full sample s at time s / 60 s (every 2nd sample at 30 fps).
+The planner and retimer check only the samples they produce. The arm can touch an obstacle
+between two samples, so this script interpolates the path 10x in joint space and checks every
+point. Times match the exported HTML: the export shows full sample s at time s / 60 s.
+
+Clearance is the separation between the arm and the nearest obstacle (m). It is zero on contact
+or overlap, and never negative, so a point counts as contact when its clearance is zero.
 
 Usage (from the project root):
     PYTHONPATH="python;bindings_build" python tools/check_export_clearance.py
     PYTHONPATH="python;bindings_build" python tools/check_export_clearance.py 0.01
-The optional number inflates every obstacle by that many meters. The clearance
-should drop by the same amount, which confirms the checker responds.
+The optional number inflates every obstacle by that many meters. The minimum clearance should
+drop by the same amount until it reaches zero.
 """
 import pathlib
 import sys
@@ -21,7 +23,7 @@ import puma_core as pc
 from puma_sim.scene import load_scene
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-SCENE = ROOT / "scenes" / "boss_scene.yaml"
+SCENE = ROOT / "scenes" / "measured_scene.yaml"
 DENSE = 10
 
 inflate = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0
@@ -32,7 +34,7 @@ spheres, boxes = load_scene(SCENE)
 spheres = spheres.copy()
 boxes = boxes.copy()
 spheres[:, 3] += inflate
-boxes[:, 12:15] += inflate  # grow each box by the same amount on every side
+boxes[:, 12:15] += inflate
 
 plan = None
 for seed in range(1, 11):
@@ -43,10 +45,9 @@ for seed in range(1, 11):
 if plan is None:
     raise SystemExit("planner failed on all seeds")
 
-verts = pc.shortcut_path(plan["path"], spheres, boxes)
-q_full = np.asarray(pc.retime_waypoints(verts, 100, spheres, boxes)["q"])
+vertices = pc.shortcut_path(plan["path"], spheres, boxes)
+q_full = np.asarray(pc.retime_waypoints(vertices, 100, spheres, boxes)["q"])
 
-# Densify: linear interpolation in joint space between consecutive samples.
 dense = []
 for a, b in zip(q_full[:-1], q_full[1:]):
     for t in np.linspace(0.0, 1.0, DENSE, endpoint=False):
@@ -56,6 +57,7 @@ dense = np.asarray(dense)
 
 clear_full = np.array([pc.clearance(q, spheres, boxes) for q in q_full])
 clear_dense = np.array([pc.clearance(q, spheres, boxes) for q in dense])
+touching = clear_dense <= 0.0  # zero clearance means contact or overlap
 
 step = np.abs(np.diff(q_full, axis=0)).max(axis=1)
 print(f"inflate = {inflate:.4f} m")
@@ -67,9 +69,14 @@ j = int(clear_dense.argmin())
 print(f"densified:  {len(dense)} points, min clearance {clear_dense.min():.5f} m "
       f"at t = {j / (DENSE * 60):.3f} s")
 
-bad = np.where(clear_dense < 0)[0]
-if bad.size:
-    print(f"penetration from t = {bad.min() / (DENSE * 60):.3f} s "
-          f"to t = {bad.max() / (DENSE * 60):.3f} s")
+# The straight joint path must hit the obstacle, or the planner never had to avoid it.
+direct = np.array([home + t * (pick - home) for t in np.linspace(0.0, 1.0, 400)])
+direct_hits = np.array([pc.clearance(q, spheres, boxes) <= 0.0 for q in direct]).any()
+print(f"direct joint path blocked: {'yes' if direct_hits else 'NO, test is not meaningful'}")
+
+if touching.any():
+    idx = np.where(touching)[0]
+    print(f"contact from t = {idx.min() / (DENSE * 60):.3f} s "
+          f"to t = {idx.max() / (DENSE * 60):.3f} s ({touching.sum()} of {len(dense)} points)")
 else:
-    print("no penetration anywhere on the densified path")
+    print("no contact anywhere on the densified path")

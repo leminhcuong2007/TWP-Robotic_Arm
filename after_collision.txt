@@ -1,0 +1,70 @@
+Internal ctest changing into directory: C:/Users/lemin/Documents/TWP-Robotic_Arm/build
+Test project C:/Users/lemin/Documents/TWP-Robotic_Arm/build
+      Start  1: test_kinematics
+ 1/17 Test  #1: test_kinematics ..................   Passed    0.07 sec
+      Start  2: test_jacobian
+ 2/17 Test  #2: test_jacobian ....................   Passed    0.32 sec
+      Start  3: test_ik_numeric
+ 3/17 Test  #3: test_ik_numeric ..................   Passed   96.89 sec
+      Start  4: test_trajectory
+ 4/17 Test  #4: test_trajectory ..................   Passed    0.85 sec
+      Start  5: test_geometry
+ 5/17 Test  #5: test_geometry ....................   Passed    0.10 sec
+      Start  6: test_link_model
+ 6/17 Test  #6: test_link_model ..................***Failed    0.06 sec
+[PASS] endpoints_match_frame_origins
+[PASS] links_are_continuous
+[PASS] radii_assigned_per_link
+[FAIL] zero_pose_link2_length_0.4318
+[FAIL] wrist_links_zero_length
+
+FAILURES (2 failed)
+
+      Start  7: test_capsule_checker
+ 7/17 Test  #7: test_capsule_checker .............***Failed    0.21 sec
+[FAIL] sphere_on_link2_penetrates         got 0.074637107 expected -0.110000000
+[FAIL] sphere_on_link2_in_collision       got 0.000000000 expected 0.000000000
+[FAIL] sphere_0p01_clear                  got 0.108006748 expected 0.010000000
+[PASS] sphere_0p01_clear_not_collision    got 0.000000000 expected 0.000000000
+[PASS] far_sphere_free                    got 0.000000000 expected 0.000000000
+[FAIL] box_on_link2_penetrates            got 0.074637107 expected -0.060000000
+[FAIL] box_on_link2_in_collision          got 0.000000000 expected 0.000000000
+[FAIL] box_0p01_clear                     got 0.030000000 expected 0.010000000
+[PASS] box_0p01_clear_not_collision       got 0.000000000 expected 0.000000000
+[PASS] no_obstacles_free                  got 0.000000000 expected 0.000000000
+[FAIL] clearance_monotone                 got 0.000000000 expected 0.000000000
+
+FAILURES (7 failed)
+
+      Start  8: test_collision_trajectory
+ 8/17 Test  #8: test_collision_trajectory ........   Passed    0.56 sec
+      Start  9: test_planning
+ 9/17 Test  #9: test_planning ....................   Passed  185.06 sec
+      Start 10: test_smoothing
+10/17 Test #10: test_smoothing ...................   Passed    0.27 sec
+      Start 11: test_retime
+11/17 Test #11: test_retime ......................   Passed    0.28 sec
+      Start 12: test_obstacle_course
+12/17 Test #12: test_obstacle_course .............   Passed   13.46 sec
+      Start 13: test_allocation
+13/17 Test #13: test_allocation ..................   Passed   11.53 sec
+      Start 14: test_convex_shape
+14/17 Test #14: test_convex_shape ................   Passed    0.11 sec
+      Start 15: test_convex_distance
+15/17 Test #15: test_convex_distance .............   Passed    0.13 sec
+      Start 16: test_compound
+16/17 Test #16: test_compound ....................   Passed    0.14 sec
+      Start 17: test_collision_parts
+17/17 Test #17: test_collision_parts .............   Passed    0.03 sec
+
+88% tests passed, 2 tests failed out of 17
+
+Label Time Summary:
+slow    =  13.46 sec*proc (1 test)
+
+Total Test time (real) = 310.12 sec
+
+The following tests FAILED:
+	  6 - test_link_model (Failed)
+	  7 - test_capsule_checker (Failed)
+Errors while running CTest

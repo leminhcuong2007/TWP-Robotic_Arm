@@ -1,4 +1,5 @@
 #include "puma/collision/capsule_checker.hpp"
+#include "puma/collision/convex_shape.hpp"
 
 #include <algorithm>
 #include <array>

@@ -65,6 +65,20 @@ add_library(puma_core STATIC
 target_include_directories(puma_core PUBLIC include)
 target_link_libraries(puma_core PUBLIC puma_eigen)
 
+# Collision parts: regenerated whenever parts.py or dh.hpp changes, before puma_core builds.
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+set(PUMA_PARTS_HPP "${CMAKE_CURRENT_SOURCE_DIR}/include/puma/collision/measured_parts.hpp")
+add_custom_command(
+    OUTPUT "${PUMA_PARTS_HPP}"
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_collision_parts.py"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_collision_parts.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/python/puma_sim/parts.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/include/puma/dh.hpp"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMENT "Generating measured collision parts")
+add_custom_target(puma_collision_parts DEPENDS "${PUMA_PARTS_HPP}")
+add_dependencies(puma_core puma_collision_parts)
+
 # Tests: one executable per file, registered with CTest.
 enable_testing()
 
@@ -85,6 +99,7 @@ set(PUMA_TESTS
     test_convex_shape
     test_convex_distance
     test_compound
+    test_collision_parts
 )
 
 foreach(name IN LISTS PUMA_TESTS)
