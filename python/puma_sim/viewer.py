@@ -19,6 +19,9 @@ from matplotlib.tri import Triangulation
 
 import puma_core as pc
 from .scene import load_scene
+from .parts import *  # noqa: F401,F403  shared arm geometry
+from .parts import (_rot_x, _rot_y, _rot_z, _trans_z, _trans_xyz, _pivot_rot_y,
+                    _joint4_outline, forward_joint_frames)
 
 LINK_RADIUS = 0.02
 JOINT_RADIUS = 0.035
@@ -33,78 +36,40 @@ JOINT3_COLOR = 0xC08040
 JOINT4_COLOR = 0x50A070
 JOINT5_COLOR = 0xD0A030
 JOINT6_COLOR = 0xB04070
-JOINT7_COLOR = 0xB20370
+JOINT7_COLOR = 0x40A0A0
 
 # Must match LINK_RADII in include/puma/collision/link_model.hpp.
 LINK_RADII = [0.08, 0.06, 0.06, 0.05, 0.04, 0.04]
 
 # All measurements are in mm. MM converts them to m.
-MM = 1e-3
 
 # Joint 1 (fixed). Origin at the base of part 1.
-BASE_DISK = {"r": 150 * MM, "z0": 0.0, "z1": 2 * MM}                 # world frame
-LOWER_BODY = {"r": 75 * MM, "z0": 0.0, "z1": 400 * MM}               # fixed
-UPPER_RING = {"r_in": 60 * MM, "r_out": 75 * MM,
-              "z0": 400 * MM, "z1": 500 * MM}                        # fixed
 
 # Link 2. Its frame origin sits at z = 400 mm in the base frame, on the axis of q1.
-LINK2_ORIGIN_Z = 400 * MM
-LINK2_PART1 = {"r": 60 * MM, "z0": 0.0, "z1": 100 * MM}              # z-axis cylinder
-LINK2_PART2 = {"r": 75 * MM, "z0": 100 * MM, "z1": 200 * MM}         # z-axis cylinder
-LINK2_PART3 = {"r": 75 * MM, "y0": -100 * MM, "y1": 300 * MM}        # y-axis cylinder
 # Center of part 3 in the link 2 frame (x, z), in mm.
-PART3_CENTER_XZ = (0.0, 200 * MM)
 
 # Joint 3. Frame origin at (0, 0, 200 mm) in the link 2 frame, on the pivot axis.
 # The plate is given in that frame: circle 1 centered at the origin, circle 2 at
 # x = 500 mm (beginning position), thickness along y from 200 to 300 mm.
-JOINT3_ORIGIN_Z = 200 * MM
-PLATE = {
-    "c1": (0.0, 0.0), "R1": 150 * MM, "h1": 75 * MM,
-    "c2": (500 * MM, 0.0), "R2": 75 * MM, "h2": 50 * MM,
-    "y0": 200 * MM, "y1": 300 * MM,
-}
-PLATE_SPACING = 10 * MM  # target triangle edge length for the plate mesh
 
 # Joint 4. Local frame aligned with the global axes at the beginning position,
 # origin at the midpoint of side AD (global (480, 160, 610) mm). The plate lies in
 # the local x, z plane (z = local y) and is 40 mm thick along +y.
-JOINT4_ORIGIN_IN_J3 = (480 * MM, 160 * MM, 10 * MM)   # joint 4 origin, joint 3 frame
-JOINT4_PIVOT = (20 * MM, 0.0, -10 * MM)               # connector axis, joint 4 frame
-JOINT4_THICKNESS = 40 * MM
 # Blind hole on face BCC'B': axis perpendicular to the face, into the solid, centred on O
 # (intersection of the diagonals of the face). Radius 10 mm, depth 40 mm.
-JOINT4_HOLE = {"r": 10 * MM, "depth": 40 * MM}
 
 # Joint 5. Local origin at the centre of the connector's upper surface, which is the centre O
 # of the joint 4 hole. Ox points out of the hole, Oy up, Oz sideways (global -y at the start).
 # In the joint 4 frame the origin is (450, 20, 100) mm: x of face BCC'B', thickness centre, v centre.
-JOINT5_ORIGIN_IN_J4 = (450 * MM, 20 * MM, 100 * MM)
 # Joint 5 axes expressed in the joint 4 frame: Ox -> +x, Oy -> +z, Oz -> -y.
-JOINT5_AXES = np.array([[1.0, 0.0, 0.0, 0.0],
-                        [0.0, 0.0, -1.0, 0.0],
-                        [0.0, 1.0, 0.0, 0.0],
-                        [0.0, 0.0, 0.0, 1.0]])
-JOINT5_CONNECTOR = {"r": 10 * MM, "depth": 40 * MM}   # from x = -40 to 0 in joint 5 frame
-JOINT5_CUT_HALF = 14 * MM                              # cut box 28 mm wide in y, centred (50 x 40 x 12, x z y)
-JOINT5_BLOCK_X = 5 * MM                               # shape 1 and shape 2 depth along x
-JOINT5_SHAPE2_HALF_Y = 17.5 * MM                      # shape 2 is 35 mm wide in y
-JOINT5_HALF_Z = 20 * MM                               # 40 mm tall blocks, z from -20 to 20
-JOINT5_PART3_R = 25 * MM
-JOINT5_BORE_R = 10 * MM
 # Axis of part 3 is local Oz at x = JOINT5_PART3_CX; the circle passes through the corners
 # of shape 2 at x = 10 mm, where y = +/-17.5 mm.
-JOINT5_PART3_CX = (10.0 + np.sqrt(25.0 ** 2 - 17.5 ** 2)) * MM
-JOINT4_TRAPEZOID = [(0.0, 125.0), (450.0, 125.0), (450.0, 75.0), (0.0, -125.0)]  # A, B, C, D (mm)
 # Connector from joint 3 to joint 4: r 25, along y from 200 to 300 mm, in the joint 3 frame.
-CONNECTOR = {"r": 25 * MM, "y0": 200 * MM, "y1": 300 * MM, "xc": 500 * MM, "zc": 0.0}
 
 # Joint 6. Its frame origin is at the centre of connector 5-6, in joint 5's frame at
 # (27.8536, 0, 34) mm. Its axes match joint 5's: Ox6 = Ox5, Oy6 = Oz5, Oz6 = -Oy5.
-JOINT6_ORIGIN_IN_J5 = (JOINT5_PART3_CX, 0.0, 0.0)
 
 # Joint 7. Its frame origin is at the centre of the top of connector 6-7, in joint 6's frame. Its axes also match joint 6's: Ox7 = Ox6, Oy7 = Oy6, Oz7 = Oz6.
-JOINT7_ORIGIN_IN_J5 = (JOINT5_PART3_CX, 0.0, 0.0)
 
 
 def _rotation_from_y(direction):
@@ -135,33 +100,12 @@ def _segment_matrix(p0, p1):
     return M
 
 
-def _rot_x(a):
-    c, s = np.cos(a), np.sin(a)
-    M = np.eye(4)
-    M[1:3, 1:3] = [[c, -s], [s, c]]
-    return M
 
 
-def _rot_y(a):
-    """Right-hand rotation about +y: x goes toward -z for positive a."""
-    c, s = np.cos(a), np.sin(a)
-    M = np.eye(4)
-    M[0, 0], M[0, 2] = c, s
-    M[2, 0], M[2, 2] = -s, c
-    return M
 
 
-def _rot_z(a):
-    c, s = np.cos(a), np.sin(a)
-    M = np.eye(4)
-    M[0:2, 0:2] = [[c, -s], [s, c]]
-    return M
 
 
-def _trans_z(z):
-    M = np.eye(4)
-    M[2, 3] = z
-    return M
 
 
 def _solid_cylinder_local(r, z0, z1):
@@ -339,30 +283,10 @@ def _plate_mesh(plate, spacing):
     return g.TriangularMeshGeometry(V, F)
 
 
-def _trans_xyz(v):
-    M = np.eye(4)
-    M[:3, 3] = v
-    return M
 
 
-def _pivot_rot_y(a, p):
-    """Rotation by a about the axis through point p, parallel to +y."""
-    return _trans_xyz(p) @ _rot_y(a) @ _trans_xyz(-np.asarray(p, dtype=float))
 
 
-def _joint4_outline(n_arc=360):
-    """Outline (x, z) of joint 4 in its frame, in m: right trapezoid ABCD, plus the
-    circular segment on side AD (centre (125/tan 75, 0), radius 125/sin 75, arc from D to A
-    through the side away from the centre)."""
-    A, B, C, D = [np.array(p, dtype=float) for p in JOINT4_TRAPEZOID]
-    half = np.radians(75.0)
-    cx = 125.0 / np.tan(half)
-    R = 125.0 / np.sin(half)
-    phi_a = np.arctan2(A[1], A[0] - cx)
-    phi_d = np.arctan2(D[1], D[0] - cx) % (2.0 * np.pi)
-    phis = np.linspace(phi_d, phi_a, n_arc)[1:-1]  # from D through 180 deg to A
-    arc = np.column_stack([cx + R * np.cos(phis), R * np.sin(phis)])
-    return np.vstack([A, B, C, D, arc]) * MM
 
 
 def _rect_hole_triangles(u0, u1, v0, v1, cu, cv, r, spacing):
@@ -458,71 +382,6 @@ def _joint4_mesh(spacing=2.5 * MM):
     F = np.vstack([F, F[:, ::-1]])
     return g.TriangularMeshGeometry(V, F)
 
-
-def _polygon_triangles(poly, spacing):
-    """Triangulate a simple polygon (n, 2). Returns the points and the triangles inside it.
-    Boundary points are sampled along each edge at about `spacing`."""
-    path = Path(poly)
-    pts_b = _subdivide(poly, spacing)
-    xmin, ymin = poly.min(axis=0)
-    xmax, ymax = poly.max(axis=0)
-    xs = np.arange(xmin + spacing, xmax, spacing)
-    ys = np.arange(ymin + spacing, ymax, spacing)
-    X, Y = np.meshgrid(xs, ys)
-    grid = np.column_stack([X.ravel(), Y.ravel()])
-    grid = grid[path.contains_points(grid)]
-    d = np.min(np.linalg.norm(grid[:, None, :] - pts_b[None, :, :], axis=2), axis=1)
-    grid = grid[d > 0.5 * spacing]
-    pts = np.vstack([pts_b, grid])
-    tri = Triangulation(pts[:, 0], pts[:, 1]).triangles
-
-    P = pts[tri]
-    cr = (P[:, 1, 0] - P[:, 0, 0]) * (P[:, 2, 1] - P[:, 0, 1]) - \
-         (P[:, 1, 1] - P[:, 0, 1]) * (P[:, 2, 0] - P[:, 0, 0])
-    keep = np.abs(cr) * 0.5 > 1e-14
-    cen = P.mean(axis=1)
-    keep &= path.contains_points(cen)
-    # Each edge must lie inside. Boundary edges sit on the outline, so each sample is
-    # nudged slightly toward the triangle's centroid before the test.
-    for k in range(3):
-        A, B = P[:, k], P[:, (k + 1) % 3]
-        for t in (0.25, 0.5, 0.75):
-            Q = A + t * (B - A)
-            Qn = Q + 1e-6 * (cen - Q)
-            keep &= path.contains_points(Qn)
-    return pts, tri[keep]
-
-
-def _extrude_region_xy(poly, z0, z1, spacing):
-    """A simple polygon in (x, y), triangulated and extruded along z from z0 to z1."""
-    pts, tris = _polygon_triangles(poly, spacing)
-    n = len(pts)
-    bottom = np.column_stack([pts[:, 0], pts[:, 1], np.full(n, z0)])
-    top = np.column_stack([pts[:, 0], pts[:, 1], np.full(n, z1)])
-    V = np.vstack([bottom, top])
-    edges = np.sort(np.vstack([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1)
-    uniq, counts = np.unique(edges, axis=0, return_counts=True)
-    boundary = uniq[counts == 1]
-    walls = []
-    for a, b in boundary:
-        walls.append([a, b, b + n])
-        walls.append([a, b + n, a + n])
-    F = np.vstack([tris, tris + n, np.array(walls, dtype=int)])
-    F = np.vstack([F, F[:, ::-1]])
-    return g.TriangularMeshGeometry(V, F)
-
-
-def _joint5_arm_polygon(n_out=80, n_in=40):
-    """Part 3 arm of joint 5: the r 25 disk minus the r 10 bore, above y = 6 mm
-    (the cut is 12 mm wide). An arch shape, simply connected. Returns (n, 2) in m, in (x, y)."""
-    R, r, cx, d = JOINT5_PART3_R, JOINT5_BORE_R, JOINT5_PART3_CX, JOINT5_CUT_HALF
-    wo = np.sqrt(R * R - d * d)
-    wi = np.sqrt(r * r - d * d)
-    th_o = np.linspace(np.arctan2(d, -wo), np.arctan2(d, wo), n_out)  # left -> right over the top
-    th_i = np.linspace(np.arctan2(d, wi), np.arctan2(d, -wi), n_in)   # right -> left over the top
-    outer = np.column_stack([cx + R * np.cos(th_o), R * np.sin(th_o)])
-    inner = np.column_stack([cx + r * np.cos(th_i), r * np.sin(th_i)])
-    return np.vstack([outer, inner])
 
 def _box_with_through_hole_mesh(x0, x1, half_y, half_z, hole_r, spacing=2.5 * MM):
     """Box along x from x0 to x1, cross-section 2*half_y by 2*half_z, with a hole of
@@ -695,17 +554,19 @@ class PumaViewer:
             self.vis[name].set_object(geom, g.MeshLambertMaterial(color=JOINT6_COLOR))
 
     def _add_joint7(self):
-        """
-        Joint 7 in its own frame.
-        """
-        width = 7.5 * MM
+        """Joint 7 in its own frame: connector 6-7 (r 7.5, along Ox, 40 mm) and a 7.5 mm cube."""
+        r = 7.5 * MM
+        L = 40 * MM
+        cube = 7.5 * MM
+        conn_local = (_trans_xyz([-L / 2, 0.0, 0.0]) @ _rot_z(-np.pi / 2)
+                      @ np.diag([r, L, r, 1.0]))
+        hand_local = _trans_xyz([cube / 2, 0.0, 0.0])   # centre at x = -43.75 mm, joint 7 frame
         self._j7 = [
-            ("joint7/connector", g.Cylinder(1.0,1.0), width),
-            ("joint7/hand", g.Box([width, width, 5*MM]),)
+            ("joint7/connector", g.Cylinder(1.0, 1.0), conn_local),
+            ("joint7/hand", g.Box([cube*4, cube*2, cube*2]), hand_local),
         ]
-        for name, geom, _ in self._j6:
+        for name, geom, _ in self._j7:
             self.vis[name].set_object(geom, g.MeshLambertMaterial(color=JOINT7_COLOR))
-
 
     def _paint_links(self, colliding):
         """Recolor the links only when the collision state changes."""
@@ -725,38 +586,19 @@ class PumaViewer:
         if colliding != self._colliding:
             self._paint_links(colliding)
 
-        # Link 2 turns about the base z axis with q1. Its frame sits at z = 0.4 m.
+        # All joint frames for this pose, from one function.
+        F = forward_joint_frames(q)
         link2_tf = _trans_z(LINK2_ORIGIN_Z) @ _rot_z(q[0])
         for name, local in zip(["link2/part1", "link2/part2", "link2/part3"], self._link2_local):
             self.vis[name].set_transform(link2_tf @ local)
 
-        # Joint 3 frame: origin on the pivot axis, rotating about its y axis with q2.
-        joint3_tf = link2_tf @ _trans_z(JOINT3_ORIGIN_Z) @ _rot_y(q[1])
-        self.vis["joint3/plate"].set_transform(joint3_tf)
-        self.vis["joint3/connector"].set_transform(joint3_tf @ self._connector_local)
+        self.vis["joint3/plate"].set_transform(F["joint3"])
+        self.vis["joint3/connector"].set_transform(F["joint3"] @ self._connector_local)
+        self.vis["joint4/plate"].set_transform(F["joint4"])
 
-        # Joint 4 frame: fixed to joint 3 at its origin, turning about the connector
-        # axis (parallel to y through the joint 4 pivot) with q3.
-        joint4_tf = joint3_tf @ _trans_xyz(JOINT4_ORIGIN_IN_J3) @ _pivot_rot_y(q[2], JOINT4_PIVOT)
-        self.vis["joint4/plate"].set_transform(joint4_tf)
-
-        # Joint 5 frame: fixed to joint 4 at the connector, turning about its Ox (the
-        # connector axis) with q4.
-        joint5_tf = (joint4_tf @ _trans_xyz(JOINT5_ORIGIN_IN_J4) @ JOINT5_AXES
-                     @ _rot_x(q[3]))
         for name, _, local in self._j5:
-            self.vis[name].set_transform(joint5_tf @ local)
-
-        # Joint 6 frame: fixed to joint 5 at its origin, turning about Oy with q5.
-        joint6_tf = (joint5_tf @ _trans_xyz(JOINT6_ORIGIN_IN_J5) @ JOINT5_AXES
-                     @ _rot_y(q[4]))
+            self.vis[name].set_transform(F["joint5"] @ local)
         for name, _, local in self._j6:
-            self.vis[name].set_transform(joint6_tf @ local)
-
-        for i in range(6):
-            self.vis[f"capsules/cap{i}"].set_transform(_segment_matrix(caps[i, 0], caps[i, 1]))
-            self.vis[f"links/link{i}"].set_transform(_segment_matrix(origins[i], origins[i + 1]))
-        for i in range(7):
-            M = np.eye(4)
-            M[:3, 3] = origins[i]
-            self.vis[f"joints/joint{i}"].set_transform(M)
+            self.vis[name].set_transform(F["joint6"] @ local)
+        for name, _, local in self._j7:
+            self.vis[name].set_transform(F["joint7"] @ local)

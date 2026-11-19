@@ -11,25 +11,27 @@ namespace puma {
 
 using Obstacle = std::variant<Sphere, Box>;
 
-// Checks each link capsule against each obstacle.
+// Collision of the measured arm with obstacles. The arm is a set of convex parts, generated
+// from python/puma_sim/parts.py into measured_parts.hpp. Each part is posed by its DH frame.
+// Parts are not checked against each other. The class keeps its stick-model name.
 class CapsuleChecker final : public CollisionChecker {
 public:
     explicit CapsuleChecker(std::vector<Obstacle> obstacles);
 
     bool inCollision(const JointVector& q) const override;
 
-    // Index of the link with the deepest penetration, or -1 if no link penetrates.
+    // Lowest link index (0..5) with a part touching an obstacle, or -1.
     int collidingLink(const JointVector& q) const override;
 
-    // Smallest surface-to-surface gap over all links and obstacles (m).
-    // Negative means penetration. +infinity when there are no obstacles.
+    // Smallest separation between any part and any obstacle (m). Zero on contact.
+    // +infinity when there are no obstacles. Never negative: penetration depth is not computed.
     double clearance(const JointVector& q) const;
 
 private:
-    // Smallest gap between one capsule and any obstacle.
-    double capsuleClearance(const Capsule& c) const;
-
     std::vector<Obstacle> obs_;
 };
+
+// Centroid of each measured part in the base frame at q, in part order. For tests.
+std::vector<Vec3> measuredPieceCentroids(const JointVector& q);
 
 }  // namespace puma

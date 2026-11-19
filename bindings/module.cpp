@@ -16,7 +16,6 @@
 #include <pybind11/stl.h>
 #include "puma/collision/compound_obstacle.hpp"
 #include "shape_io.hpp"
-#include "puma/ik_analytic.hpp"
 #include "puma/ik_numeric.hpp"
 #include "puma/jacobian.hpp"
 #include "puma/kinematics.hpp"
@@ -145,11 +144,6 @@ PYBIND11_MODULE(puma_core, m) {
         return fromJoint(*sol);
     }, py::arg("target"), py::arg("seed"),
     "Damped least-squares IK. Returns joint array, or None if not converged.");
-
-    m.def("ik_analytic", [](const py::array_t<double>& target) {
-        return fromJointList(puma::solveAnalyticIK(toTransform(target)));
-    }, py::arg("target"),
-    "All analytic IK solutions within joint limits, shape (n, 6). May be empty.");
 
     m.def("quintic_joint_path", [](const py::array_t<double>& q0,
                                    const py::array_t<double>& q1,

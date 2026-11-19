@@ -33,7 +33,10 @@ std::array<Transform, 7> forwardAllFrames(const JointVector& q) {
 }
 
 Transform forward(const JointVector& q) {
-    return forwardAllFrames(q)[6];
+    Transform tool;
+    for (int r = 0; r < 4; ++r)
+        for (int c = 0; c < 4; ++c) tool(r, c) = PUMA560_TOOL[4 * r + c];
+    return forwardAllFrames(q)[6] * tool;
 }
 
 }  // namespace puma

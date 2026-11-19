@@ -27,7 +27,7 @@ TrajectoryResult quinticJointPath(const JointVector& q0, const JointVector& q1,
                                   std::size_t steps,
                                   const CollisionChecker& checker = NullChecker{});
 
-// Straight Cartesian line from FK(q0) to target, solved with analytic IK at each sample.
+// Straight Cartesian line from FK(q0) to target, solved with numerical IK, seeded from the previous sample.
 TrajectoryResult cartesianLine(const JointVector& q0, const Transform& target,
                                const CartesianOptions& opts = {},
                                const CollisionChecker& checker = NullChecker{});

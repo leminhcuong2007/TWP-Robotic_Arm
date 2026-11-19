@@ -4,7 +4,7 @@
 
 #include <Eigen/Geometry>  // AngleAxis for the orientation interpolation
 
-#include "puma/ik_analytic.hpp"
+#include "puma/ik_numeric.hpp"
 #include "puma/kinematics.hpp"
 
 namespace puma {
@@ -69,8 +69,11 @@ TrajectoryResult cartesianLine(const JointVector& q0, const Transform& target,
     TrajectoryResult r;
     r.q.push_back(q0);
     JointVector prev = q0;
-    int prev_branch = -1;  // -1 until the first IK sample sets the baseline
 
+    // Each sample is solved from the previous one, so the solution stays on the same branch.
+    // A jump larger than max_joint_step means the solver found a different solution: reject it.
+    // branch_switches is kept for the bridge but is always 0 with numerical IK.
+    const NumericIKOptions ik;
     for (std::size_t i = 1; i < opts.steps; ++i) {
         const double s = fraction(i, opts.steps);
 
@@ -79,31 +82,17 @@ TrajectoryResult cartesianLine(const JointVector& q0, const Transform& target,
         Ti.block<3, 3>(0, 0) =
             R0 * Eigen::AngleAxisd(s * dR.angle(), dR.axis()).toRotationMatrix();
 
-        const std::vector<AnalyticSolution> cands = solveAnalyticIKLabeled(Ti);
-        if (cands.empty()) return failAt(i, "unreachable");
+        const std::optional<JointVector> sol = solveNumericIK(Ti, prev, ik);
+        if (!sol) return failAt(i, "unreachable");
 
-        // Pick the solution closest to the previous sample, so joints never flip.
-        const AnalyticSolution* best = &cands[0];
-        double best_d = maxAbsDiff(cands[0].q, prev);
-        for (const AnalyticSolution& c : cands) {
-            const double d = maxAbsDiff(c.q, prev);
-            if (d < best_d) {
-                best_d = d;
-                best = &c;
-            }
-        }
+        const JointVector& q = *sol;
+        if (maxAbsDiff(q, prev) > opts.max_joint_step) return failAt(i, "branch jump");
 
-        if (best_d > opts.max_joint_step) return failAt(i, "branch jump");
-
-        const int link = checker.collidingLink(best->q);
+        const int link = checker.collidingLink(q);
         if (link >= 0) return failAt(i, "collision", link);
 
-        // Count an exact branch switch: the chosen solution's label changed.
-        if (prev_branch >= 0 && best->branch != prev_branch) ++r.branch_switches;
-        prev_branch = best->branch;
-
-        r.q.push_back(best->q);
-        prev = best->q;
+        r.q.push_back(q);
+        prev = q;
     }
 
     r.ok = true;

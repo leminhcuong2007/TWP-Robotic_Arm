@@ -8,7 +8,7 @@ namespace puma {
 
 Jacobian geometricJacobian(const JointVector& q) {
     const auto frames = forwardAllFrames(q);
-    const Eigen::Vector3d pe = frames[6].block<3, 1>(0, 3);
+    const Eigen::Vector3d pe = forward(q).block<3, 1>(0, 3);
 
     Jacobian J;
     for (int j = 0; j < 6; ++j) {

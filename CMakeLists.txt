@@ -52,7 +52,6 @@ add_library(puma_core STATIC
     src/kinematics.cpp
     src/jacobian.cpp
     src/ik_numeric.cpp
-    src/ik_analytic.cpp
     src/trajectory.cpp
     src/collision/geometry.cpp
     src/collision/link_model.cpp
@@ -73,8 +72,6 @@ set(PUMA_TESTS
     test_kinematics
     test_jacobian
     test_ik_numeric
-    test_ik_roundtrip
-    test_ik_special_cases
     test_trajectory
     test_geometry
     test_link_model
@@ -101,7 +98,7 @@ endforeach()
 # The kinematics test reads the reference CSV. An absolute path works from any build folder.
 if(TARGET test_kinematics)
     target_compile_definitions(test_kinematics PRIVATE
-        PUMA_REF_CSV="${CMAKE_CURRENT_SOURCE_DIR}/tests/data/reference_fk.csv")
+        PUMA_REF_CSV="${CMAKE_CURRENT_SOURCE_DIR}/tests/data/measured_fk.csv")
 endif()
 
 # The slow boss test is excluded from the sanitizer job with: ctest -LE slow

@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "puma/dh.hpp"
-#include "puma/ik_analytic.hpp"
 #include "puma/ik_numeric.hpp"
 #include "puma/jacobian.hpp"
 #include "puma/kinematics.hpp"
@@ -112,14 +111,6 @@ int main() {
     std::printf("[%s] numeric_ik_no_heap (allocations %ld)\n",
                 g_allocs == 0 ? "PASS" : "FAIL", g_allocs);
     failed += (g_allocs != 0);
-
-    // Analytic IK returns std::vector, so it allocates by design. Reported, not asserted.
-    g_allocs = 0;
-    g_counting = true;
-    for (int k = 0; k < 10; ++k) sink = sink + puma::solveAnalyticIK(targets[k]).size();
-    g_counting = false;
-    std::printf("[INFO] analytic_ik allocates by design (allocations %ld over 10 solves)\n",
-                g_allocs);
 
     std::printf("\n%s (%d failed)\n", failed == 0 ? "ALL PASS" : "FAILURES", failed);
     return failed == 0 ? 0 : 1;

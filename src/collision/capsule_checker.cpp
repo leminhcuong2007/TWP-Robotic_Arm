@@ -1,68 +1,95 @@
 #include "puma/collision/capsule_checker.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <limits>
-#include <type_traits>
 #include <utility>
+#include <variant>
 
-#include "puma/collision/link_model.hpp"
+#include "puma/collision/measured_parts.hpp"
+#include "puma/dh.hpp"
+#include "puma/kinematics.hpp"
 
 namespace puma {
 namespace {
 
-double gapToSphere(const Capsule& c, const Sphere& s) {
-    return pointSegmentDistance(s.center, c.a, c.b) - c.radius - s.radius;
+using FramePoses = std::array<Transform, 7>;
+
+// DH frames 0..6 for q. Frame 6 includes the tool, so it is the measured end frame.
+FramePoses framePoses(const JointVector& q) {
+    FramePoses f = forwardAllFrames(q);
+    Transform tool;
+    for (int r = 0; r < 4; ++r)
+        for (int c = 0; c < 4; ++c) tool(r, c) = PUMA560_TOOL[4 * r + c];
+    f[6] = f[6] * tool;
+    return f;
 }
 
-double gapToBox(const Capsule& c, const Box& b) {
-    return segmentBoxDistance(c.a, c.b, b) - c.radius;
+Vec3 applyPose(const Transform& T, const Vec3& p) {
+    return T.block<3, 3>(0, 0) * p + T.block<3, 1>(0, 3);
+}
+
+Vec3 pointOf(std::size_t i) {
+    return Vec3(kPartPoints[3 * i], kPartPoints[3 * i + 1], kPartPoints[3 * i + 2]);
+}
+
+ConvexShape posedPiece(const PartPiece& piece, const FramePoses& f) {
+    std::vector<Vec3> pts;
+    pts.reserve(static_cast<std::size_t>(piece.count));
+    for (int i = 0; i < piece.count; ++i) {
+        const std::size_t k = static_cast<std::size_t>(piece.offset + i);
+        pts.push_back(applyPose(f[static_cast<std::size_t>(piece.dh_frame)], pointOf(k)));
+    }
+    return ConvexShape::makeHull(std::move(pts));
+}
+
+ConvexShape obstacleShape(const Obstacle& o) {
+    if (const Sphere* s = std::get_if<Sphere>(&o)) return ConvexShape::makeSphere(s->center, s->radius);
+    return ConvexShape::makeBox(std::get<Box>(o));
 }
 
 }  // namespace
 
-CapsuleChecker::CapsuleChecker(std::vector<Obstacle> obstacles)
-    : obs_(std::move(obstacles)) {}
-
-double CapsuleChecker::capsuleClearance(const Capsule& c) const {
-    double best = std::numeric_limits<double>::infinity();
-    for (const Obstacle& o : obs_) {
-        const double g = std::visit([&c](const auto& shape) -> double {
-            using T = std::decay_t<decltype(shape)>;
-            if constexpr (std::is_same_v<T, Sphere>) {
-                return gapToSphere(c, shape);
-            } else {
-                return gapToBox(c, shape);
-            }
-        }, o);
-        best = std::min(best, g);
+std::vector<Vec3> measuredPieceCentroids(const JointVector& q) {
+    const FramePoses f = framePoses(q);
+    std::vector<Vec3> out;
+    out.reserve(kPartPieces.size());
+    for (const PartPiece& piece : kPartPieces) {
+        Vec3 sum = Vec3::Zero();
+        for (int i = 0; i < piece.count; ++i) {
+            const std::size_t k = static_cast<std::size_t>(piece.offset + i);
+            sum += applyPose(f[static_cast<std::size_t>(piece.dh_frame)], pointOf(k));
+        }
+        out.push_back(sum / static_cast<double>(piece.count));
     }
-    return best;
+    return out;
+}
+
+CapsuleChecker::CapsuleChecker(std::vector<Obstacle> obstacles) : obs_(std::move(obstacles)) {}
+
+bool CapsuleChecker::inCollision(const JointVector& q) const { return collidingLink(q) >= 0; }
+
+int CapsuleChecker::collidingLink(const JointVector& q) const {
+    if (obs_.empty()) return -1;
+    const FramePoses f = framePoses(q);
+    for (const PartPiece& piece : kPartPieces) {  // ordered by link, so the first hit is the lowest link
+        const ConvexShape shape = posedPiece(piece, f);
+        for (const Obstacle& o : obs_)
+            if (convexIntersect(shape, obstacleShape(o))) return piece.link;
+    }
+    return -1;
 }
 
 double CapsuleChecker::clearance(const JointVector& q) const {
     double best = std::numeric_limits<double>::infinity();
-    for (const Capsule& c : linkCapsules(q)) {
-        best = std::min(best, capsuleClearance(c));
+    const FramePoses f = framePoses(q);
+    for (const PartPiece& piece : kPartPieces) {
+        const ConvexShape shape = posedPiece(piece, f);
+        for (const Obstacle& o : obs_)
+            best = std::min(best, convexDistance(shape, obstacleShape(o)));
     }
     return best;
-}
-
-bool CapsuleChecker::inCollision(const JointVector& q) const {
-    return clearance(q) < 0.0;
-}
-
-int CapsuleChecker::collidingLink(const JointVector& q) const {
-    const auto caps = linkCapsules(q);
-    int worst = -1;
-    double worst_gap = 0.0;
-    for (int i = 0; i < 6; ++i) {
-        const double g = capsuleClearance(caps[i]);
-        if (g < 0.0 && (worst < 0 || g < worst_gap)) {
-            worst = i;
-            worst_gap = g;
-        }
-    }
-    return worst;
 }
 
 }  // namespace puma
