@@ -53,6 +53,8 @@ add_library(puma_core STATIC
     src/jacobian.cpp
     src/ik_numeric.cpp
     src/trajectory.cpp
+    src/grasp_ik.cpp
+    src/attached_key.cpp
     src/collision/geometry.cpp
     src/collision/link_model.cpp
     src/collision/capsule_checker.cpp
@@ -100,6 +102,8 @@ set(PUMA_TESTS
     test_convex_distance
     test_compound
     test_collision_parts
+    test_grasp_ik
+    test_attached_key
 )
 
 foreach(name IN LISTS PUMA_TESTS)

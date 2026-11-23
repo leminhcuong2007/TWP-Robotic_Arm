@@ -64,6 +64,10 @@ JOINT6_BOSS = 6 * MM
 JOINT7_R = 7.5 * MM
 JOINT7_L = 40 * MM
 JOINT7_CUBE = 7.5 * MM
+JOINT6_R = 25 * MM                 # connector 5-6 radius
+JOINT6_BOSS_R = 10 * MM            # boss radius
+JOINT6_LINK_L = 40 * MM            # link box length along Ox
+JOINT6_LINK_HZ = 15 * MM           # link box half-height along z
 
 
 def _rot_x(a):
@@ -233,10 +237,10 @@ def collision_pieces():
 
     # link 5: joint 6 connector, bosses and link box (turn with q5); joint 7 (turns with q6)
     hy, boss = JOINT6_HY, JOINT6_BOSS
-    add("connector 5-6", 5, "joint6", _cyl("y", 25 * MM, -hy, hy, (0, 0)))
-    add("boss plus", 5, "joint6", _cyl("y", 10 * MM, hy, hy + boss, (0, 0)))
-    add("boss minus", 5, "joint6", _cyl("y", 10 * MM, -hy - boss, -hy, (0, 0)))
-    add("link 6-7 box (hole filled)", 5, "joint6", _box((20 * MM, 0, 0), (20 * MM, hy, 15 * MM)))
+    add("connector 5-6", 5, "joint6", _cyl("y", JOINT6_R, -hy, hy, (0, 0)))
+    add("boss plus", 5, "joint6", _cyl("y", JOINT6_BOSS_R, hy, hy + boss, (0, 0)))
+    add("boss minus", 5, "joint6", _cyl("y", JOINT6_BOSS_R, -hy - boss, -hy, (0, 0)))
+    add("link 6-7 box (hole filled)", 5, "joint6", _box((JOINT6_LINK_L / 2, 0, 0), (JOINT6_LINK_L / 2, hy, JOINT6_LINK_HZ)))
     add("connector 6-7", 5, "joint7", _cyl("x", JOINT7_R, -JOINT7_L, 0.0, (0, 0)))
     add("hand", 5, "joint7", _box((-JOINT7_L - JOINT7_CUBE / 2, 0, 0), (JOINT7_CUBE / 2,) * 3))
     return L

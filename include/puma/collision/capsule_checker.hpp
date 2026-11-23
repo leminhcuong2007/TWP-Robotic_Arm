@@ -17,6 +17,10 @@ using Obstacle = std::variant<Sphere, Box>;
 class CapsuleChecker final : public CollisionChecker {
 public:
     explicit CapsuleChecker(std::vector<Obstacle> obstacles);
+    // Obstacles grow by margin (m) before any test, so a part within margin of an obstacle
+    // counts as contact. Boxes grow as a cube, which is conservative. clearance() is then
+    // measured from the grown obstacles, so it is the true clearance minus margin.
+    CapsuleChecker(std::vector<Obstacle> obstacles, double margin);
 
     bool inCollision(const JointVector& q) const override;
 

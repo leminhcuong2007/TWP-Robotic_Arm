@@ -25,3 +25,16 @@ def load_scene(path):
             raise ValueError(f"unknown obstacle type: {kind}")
     return (np.array(spheres, dtype=float).reshape(-1, 4),
             np.array(boxes, dtype=float).reshape(-1, 15))
+
+
+# Hardware margin (m). Planned paths keep every part at least this far from every obstacle.
+PLAN_MARGIN = 0.005
+
+
+def inflate_scene(spheres, boxes, margin):
+    """Grow every obstacle by margin (m), so clear samples keep that distance from it."""
+    s = np.array(spheres, dtype=float).reshape(-1, 4).copy()
+    b = np.array(boxes, dtype=float).reshape(-1, 15).copy()
+    s[:, 3] += margin
+    b[:, 12:15] += margin
+    return s, b

@@ -108,6 +108,7 @@ def _segment_matrix(p0, p1):
 
 
 
+
 def _solid_cylinder_local(r, z0, z1):
     """Transform that turns a unit meshcat cylinder (height 1, along local y)
     into a solid cylinder on the z axis, from z0 to z1, with radius r."""
@@ -535,35 +536,33 @@ class PumaViewer:
             self.vis[name].set_object(geom, g.MeshLambertMaterial(color=JOINT5_COLOR))
 
     def _add_joint6(self):
-        """
-        Joint 6 in its own frame: connector 5-6 (r 25, along Oy), two r 10 bosses, and the link box (40 x 28 x 30 mm) with a r 7.5 through hole along Ox.
-        """
-        hy = 14 * MM
-        boss = 6 * MM
+        """Joint 6 in its own frame: connector 5-6, two bosses, and the link box with a through
+        hole along Ox. Every dimension comes from parts.py."""
+        hy, boss = JOINT6_HY, JOINT6_BOSS
         self._j6 = [
             ("joint6/connector", g.Cylinder(1.0, 1.0),
-            _y_cylinder_local(25 * MM, -hy, hy, 0.0, 0.0)),
+             _y_cylinder_local(JOINT6_R, -hy, hy, 0.0, 0.0)),
             ("joint6/boss_plus", g.Cylinder(1.0, 1.0),
-            _y_cylinder_local(10 * MM, hy, hy + boss, 0.0, 0.0)),
+             _y_cylinder_local(JOINT6_BOSS_R, hy, hy + boss, 0.0, 0.0)),
             ("joint6/boss_minus", g.Cylinder(1.0, 1.0),
-            _y_cylinder_local(10 * MM, -hy - boss, -hy, 0.0, 0.0)),
-            ("joint6/link", _box_with_through_hole_mesh(0.0, 40 * MM, hy, 15 * MM, 7.5 * MM),
-            np.eye(4)),
+             _y_cylinder_local(JOINT6_BOSS_R, -hy - boss, -hy, 0.0, 0.0)),
+            ("joint6/link",
+             _box_with_through_hole_mesh(0.0, JOINT6_LINK_L, hy, JOINT6_LINK_HZ, JOINT7_R),
+             np.eye(4)),
         ]
         for name, geom, _ in self._j6:
             self.vis[name].set_object(geom, g.MeshLambertMaterial(color=JOINT6_COLOR))
 
     def _add_joint7(self):
-        """Joint 7 in its own frame: connector 6-7 (r 7.5, along Ox, 40 mm) and a 7.5 mm cube."""
-        r = 7.5 * MM
-        L = 40 * MM
-        cube = 7.5 * MM
+        """Joint 7 in its own frame: connector 6-7 (along Ox) and the hand at its free end.
+        Every dimension comes from parts.py."""
+        r, L, cube = JOINT7_R, JOINT7_L, JOINT7_CUBE
         conn_local = (_trans_xyz([-L / 2, 0.0, 0.0]) @ _rot_z(-np.pi / 2)
                       @ np.diag([r, L, r, 1.0]))
-        hand_local = _trans_xyz([cube / 2, 0.0, 0.0])   # centre at x = -43.75 mm, joint 7 frame
+        hand_local = _trans_xyz([-L - cube / 2, 0.0, 0.0])
         self._j7 = [
             ("joint7/connector", g.Cylinder(1.0, 1.0), conn_local),
-            ("joint7/hand", g.Box([cube*4, cube*2, cube*2]), hand_local),
+            ("joint7/hand", g.Box([cube, cube, cube]), hand_local),
         ]
         for name, geom, _ in self._j7:
             self.vis[name].set_object(geom, g.MeshLambertMaterial(color=JOINT7_COLOR))

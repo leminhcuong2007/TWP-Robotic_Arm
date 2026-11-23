@@ -69,6 +69,17 @@ std::vector<Vec3> measuredPieceCentroids(const JointVector& q) {
 
 CapsuleChecker::CapsuleChecker(std::vector<Obstacle> obstacles) : obs_(std::move(obstacles)) {}
 
+CapsuleChecker::CapsuleChecker(std::vector<Obstacle> obstacles, double margin)
+    : obs_(std::move(obstacles)) {
+    for (Obstacle& o : obs_) {
+        if (Sphere* s = std::get_if<Sphere>(&o)) {
+            s->radius += margin;
+        } else {
+            std::get<Box>(o).half_extents += Vec3::Constant(margin);
+        }
+    }
+}
+
 bool CapsuleChecker::inCollision(const JointVector& q) const { return collidingLink(q) >= 0; }
 
 int CapsuleChecker::collidingLink(const JointVector& q) const {

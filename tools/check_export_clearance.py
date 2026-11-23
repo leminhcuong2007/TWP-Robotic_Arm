@@ -20,7 +20,7 @@ import sys
 import numpy as np
 import puma_core as pc
 
-from puma_sim.scene import load_scene
+from puma_sim.scene import PLAN_MARGIN, inflate_scene, load_scene
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCENE = ROOT / "scenes" / "measured_scene.yaml"
@@ -30,7 +30,7 @@ inflate = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0
 home = np.array([0.0, np.pi / 2, -np.pi / 2, 0.0, 0.0, 0.0])
 pick = np.array([0.2, 1.0, -0.8, 0.3, 0.5, 0.1])
 
-spheres, boxes = load_scene(SCENE)
+spheres, boxes = inflate_scene(*load_scene(SCENE), PLAN_MARGIN)
 spheres = spheres.copy()
 boxes = boxes.copy()
 spheres[:, 3] += inflate
