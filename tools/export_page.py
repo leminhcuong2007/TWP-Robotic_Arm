@@ -198,8 +198,8 @@ const RAD = Math.PI / 180;
 const MM = 1e-3;
 const C = DATA.consts;
 const SPACING = 0.003;     // surface sampling resolution, m
-const REACH_MM = 400;      // workspace sphere, mm
-const BOX_HALF_MM = 10;    // keybox: 20 mm cube
+const REACH_MM = 700;      // workspace sphere, mm
+const BOX_HALF_MM = 50;    // keybox: 100 mm cube
 const RED = 0xdd2222;
 let countVal = 4;          // number of obstacles for Randomise
 
@@ -275,20 +275,20 @@ function makeGeometry(g) {
 }
 
 // ---- surface sampling: triangles split until edges are at most SPACING, then their corners ----
-function sampleTri(a, b, c, out, depth) {
-  const dab = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-  const dbc = Math.hypot(b[0] - c[0], b[1] - c[1], b[2] - c[2]);
-  const dca = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
-  if (depth > 12 || Math.max(dab, dbc, dca) <= SPACING) {
-    out.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-    return;
-  }
-  const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
-  const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
-  sampleTri(a, ab, ca, out, depth + 1);
-  sampleTri(ab, b, bc, out, depth + 1);
-  sampleTri(ca, bc, c, out, depth + 1);
-  sampleTri(ab, bc, ca, out, depth + 1);
+function sampleTri(a, b, c, out) {
+  // Fixed barycentric grid per triangle: at most 6 steps per edge, so at most 28 points.
+  const e = Math.max(
+    Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]),
+    Math.hypot(b[0] - c[0], b[1] - c[1], b[2] - c[2]),
+    Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]));
+  const n = Math.min(6, Math.max(1, Math.ceil(e / (SPACING * 2))));
+  for (let i = 0; i <= n; i++)
+    for (let j = 0; j <= n - i; j++) {
+      const u = i / n, v = j / n, w = 1 - u - v;
+      out.push(w * a[0] + u * b[0] + v * c[0],
+               w * a[1] + u * b[1] + v * c[1],
+               w * a[2] + u * b[2] + v * c[2]);
+    }
 }
 
 function geometrySamples(geo) {
@@ -316,11 +316,11 @@ function boxSurfaceLocal(h) {
   return Float32Array.from(out);
 }
 
-// Key: cube head 2.5 mm centred on the origin, pyramid 5 mm square base at x = -1.25 mm, tip at x = -8.75 mm.
+// Key (5x): cube head 12.5 mm centred on the origin, pyramid 25 mm square base at x = -6.25 mm, tip at x = -43.75 mm.
 function keyGeometry() {
-  const cube = new THREE.BoxGeometry(2.5 * MM, 2.5 * MM, 2.5 * MM).toNonIndexed();
-  const A = [-1.25, -2.5, -2.5], B = [-1.25, 2.5, -2.5], Cc = [-1.25, 2.5, 2.5], D = [-1.25, -2.5, 2.5];
-  const Tp = [-8.75, 0, 0];
+  const cube = new THREE.BoxGeometry(12.5 * MM, 12.5 * MM, 12.5 * MM).toNonIndexed();
+  const A = [-6.25, -12.5, -12.5], B = [-6.25, 12.5, -12.5], Cc = [-6.25, 12.5, 12.5], D = [-6.25, -12.5, 12.5];
+  const Tp = [-43.75, 0, 0];
   const tris = [A, B, Cc, A, Cc, D, A, B, Tp, B, Cc, Tp, Cc, D, Tp, D, A, Tp];
   const pyr = new Float32Array(tris.length * 3);
   tris.forEach((p, i) => { pyr[3 * i] = p[0] * MM; pyr[3 * i + 1] = p[1] * MM; pyr[3 * i + 2] = p[2] * MM; });
@@ -530,20 +530,20 @@ function randPoint(zmin) {
 }
 function newObstacle() {
   const type = Math.random() < 0.5 ? 'box' : 'sphere';
-  const size = Math.round(type === 'box' ? rnd(10, 30) : rnd(10, 20));
+  const size = Math.round(rnd(50, 100));
   const half = type === 'box' ? size / 2 : size;
   return { type, size, ...randPoint(half) };
 }
 function clampSize(o) {
   if (!o.type) return;
-  const [lo, hi] = o.type === 'box' ? [10, 30] : [10, 20];
+  const [lo, hi] = [50, 100];
   o.size = Math.min(hi, Math.max(lo, o.size));
 }
 
 function randomise() {
   for (let attempt = 0; attempt < 800; attempt++) {
     const cand = {
-      key: randPoint(5),
+      key: randPoint(25),
       box: randPoint(BOX_HALF_MM),
       obstacles: Array.from({ length: countVal }, newObstacle),
     };
@@ -572,7 +572,7 @@ function obstacleRows() {
           <option value="box"${o.type === 'box' ? ' selected' : ''}>box</option>
           <option value="sphere"${o.type === 'sphere' ? ' selected' : ''}>sphere</option>
         </select>
-        <label>${o.type === 'box' ? 'side 10-30' : 'radius 10-20'}
+        <label>${o.type === 'box' ? 'side 50-100' : 'radius 50-100'}
           <input type="number" step="1" data-obj="obs" data-index="${i}" data-field="size" value="${o.size}"></label>
         <button data-action="remove" data-index="${i}">remove</button>
       </div>
@@ -680,6 +680,265 @@ resize();
 pose(DATA.home.map(d => d * RAD));
 armHome = armWorld();
 randomise();
+
+// ================= Motion planning in the browser =================
+let planning = false;
+const PLAN = { step: 0.2, edge: 0.05, maxIter: 4000, timeMs: 90000 };
+const TOUCH_T = T(-0.04375, 0, 0);     // touch point: centre of the hand cube
+const LIM = JOINTS.map(j => [j.lo * RAD, j.hi * RAD]);
+const tick = () => new Promise(r => setTimeout(r, 0));
+const setPlanStatus = t => { $('status').textContent = t; };
+const planFail = t => setPlanStatus('FAILED: ' + t);
+const randomQ = () => LIM.map(([a, b]) => a + (b - a) * Math.random());
+const clampQ = q => q.map((v, j) => Math.min(LIM[j][1], Math.max(LIM[j][0], v)));
+const dist2 = (a, b) => { let s = 0; for (let j = 0; j < 6; j++) { const d = a[j] - b[j]; s += d * d; } return s; };
+const maxDiff = (a, b) => { let m = 0; for (let j = 0; j < 6; j++) m = Math.max(m, Math.abs(a[j] - b[j])); return m; };
+
+// Arm sample points, thinned to about 4000 in total so one collision check stays fast.
+const armSamples = (() => {
+  let total = 0;
+  for (const p of arm) total += p.samples.length / 3;
+  const stride = Math.max(1, Math.ceil(total / 4000));
+  return arm.map(p => {
+    const keep = [];
+    const n = p.samples.length / 3;
+    for (let i = 0; i < n; i += stride) keep.push(p.samples[3 * i], p.samples[3 * i + 1], p.samples[3 * i + 2]);
+    return { key: p.key, local: p.local, pts: keep };
+  });
+})();
+
+function armPointsWorld(q) {
+  const F = frames(q), out = [];
+  for (const p of armSamples) {
+    const e = F[p.key].clone().multiply(p.local).elements, s = p.pts;
+    for (let i = 0; i < s.length; i += 3) {
+      const x = s[i], y = s[i + 1], z = s[i + 2];
+      out.push(e[0] * x + e[4] * y + e[8] * z + e[12],
+               e[1] * x + e[5] * y + e[9] * z + e[13],
+               e[2] * x + e[6] * y + e[10] * z + e[14]);
+    }
+  }
+  return out;
+}
+
+function keyAt(M) {
+  const e = M.elements, s = keyLocal, out = new Array(s.length);
+  for (let i = 0; i < s.length; i += 3) {
+    const x = s[i], y = s[i + 1], z = s[i + 2];
+    out[i] = e[0] * x + e[4] * y + e[8] * z + e[12];
+    out[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+    out[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+  }
+  return out;
+}
+const attachedKeyPts = q => keyAt(frames(q).joint7.clone().multiply(TOUCH_T));
+const hitsAny = (pts, objs) => {
+  for (let i = 0; i < pts.length; i += 3)
+    for (const o of objs) if (inside(o, pts[i], pts[i + 1], pts[i + 2])) return true;
+  return false;
+};
+// The free key is approximated by one box covering its whole length (x from -43.75 to 6.25 mm).
+const freeKeyObj = B => ({ type: 'box', c: [B.kc[0] - 0.01875, B.kc[1], B.kc[2]], h: 0.025 });
+
+// mode: 'free' (home to above key), 'approach' (key not an obstacle), 'carry' (key attached), 'place'
+function collides(q, mode, B) {
+  const ap = armPointsWorld(q);
+  if (mode === 'free') return hitsAny(ap, [...B.obs, B.box, freeKeyObj(B)]);
+  if (mode === 'approach') return hitsAny(ap, [...B.obs, B.box]);
+  if (mode === 'carry') return hitsAny(ap, [...B.obs, B.box]) || hitsAny(attachedKeyPts(q), B.obs);
+  return hitsAny(ap, B.obs) || hitsAny(attachedKeyPts(q), B.obs);   // 'place'
+}
+
+// ---- inverse kinematics for the touch point (position only), damped least squares ----
+function touchPos(q) {
+  const M = frames(q).joint7.clone().multiply(TOUCH_T);
+  return [M.elements[12], M.elements[13], M.elements[14]];
+}
+function solve3(A, b) {
+  const det = m => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+                 - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+                 + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const D = det(A);
+  if (Math.abs(D) < 1e-18) return null;
+  const out = [0, 0, 0];
+  for (let c = 0; c < 3; c++) out[c] = det(A.map((row, i) => row.map((v, j) => (j === c ? b[i] : v)))) / D;
+  return out;
+}
+function ikTouch(target, seed) {
+  const starts = [clampQ(seed.slice()), randomQ(), randomQ(), randomQ(), randomQ()];
+  for (const s of starts) {
+    let q = clampQ(s.slice());
+    for (let it = 0; it < 150; it++) {
+      const p = touchPos(q);
+      const e = [target[0] - p[0], target[1] - p[1], target[2] - p[2]];
+      if (Math.hypot(e[0], e[1], e[2]) < 1e-6) return q;
+      const h = 1e-6, J = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]];
+      for (let j = 0; j < 6; j++) {
+        const qp = q.slice(); qp[j] += h;
+        const pp = touchPos(qp);
+        for (let k = 0; k < 3; k++) J[k][j] = (pp[k] - p[k]) / h;
+      }
+      const A = [0, 1, 2].map(i => [0, 1, 2].map(j => {
+        let v = i === j ? 1e-6 : 0;
+        for (let k = 0; k < 6; k++) v += J[i][k] * J[j][k];
+        return v;
+      }));
+      const y = solve3(A, e);
+      if (!y) break;
+      const dq = [0, 1, 2, 3, 4, 5].map(j => J[0][j] * y[0] + J[1][j] * y[1] + J[2][j] * y[2]);
+      const n = Math.max(...dq.map(Math.abs));
+      const sc = n > 0.1 ? 0.1 / n : 1;
+      q = clampQ(q.map((v, j) => v + sc * dq[j]));
+    }
+  }
+  return null;
+}
+
+// Straight-line touch-point motion from q0 to target, with IK at each of 25 steps.
+function lineIK(q0, target, ok) {
+  const p0 = touchPos(q0), steps = 25, out = [];
+  let q = q0.slice();
+  for (let k = 1; k <= steps; k++) {
+    const t = k / steps;
+    const qn = ikTouch([0, 1, 2].map(i => p0[i] + (target[i] - p0[i]) * t), q);
+    if (!qn || maxDiff(qn, q) > 0.3 || !ok(qn)) return null;
+    out.push(qn);
+    q = qn;
+  }
+  return out;
+}
+
+// ---- RRT-Connect in joint space ----
+function nearestIdx(Tr, q) {
+  let best = 0, bd = Infinity;
+  for (let i = 0; i < Tr.length; i++) { const d = dist2(Tr[i].q, q); if (d < bd) { bd = d; best = i; } }
+  return best;
+}
+function steer(a, b, step) {
+  const d = maxDiff(a, b);
+  if (d <= step) return b.slice();
+  const t = step / d;
+  return a.map((v, j) => v + (b[j] - v) * t);
+}
+function edgeFree(a, b, ok) {
+  const n = Math.max(1, Math.ceil(maxDiff(a, b) / PLAN.edge));
+  for (let k = 1; k <= n; k++) {
+    const t = k / n;
+    if (!ok(a.map((v, j) => v + (b[j] - v) * t))) return false;
+  }
+  return true;
+}
+function branch(Tr, i) {
+  const out = [];
+  for (let k = i; k >= 0; k = Tr[k].p) out.push(Tr[k].q);
+  return out.reverse();
+}
+async function rrt(qs, qg, ok, label) {
+  const t0 = performance.now();
+  const T0 = [{ q: qs, p: -1 }], T1 = [{ q: qg, p: -1 }];
+  let a = 0;
+  for (let it = 0; it < PLAN.maxIter; it++) {
+    if (performance.now() - t0 > PLAN.timeMs) break;
+    if (it % 10 === 0) { setPlanStatus(`${label}: searching (${it} of ${PLAN.maxIter})`); await tick(); }
+    const TA = a === 0 ? T0 : T1, TB = a === 0 ? T1 : T0;
+    const qr = randomQ();
+    const ia = nearestIdx(TA, qr);
+    const qn = steer(TA[ia].q, qr, PLAN.step);
+    if (ok(qn) && edgeFree(TA[ia].q, qn, ok)) {
+      TA.push({ q: qn, p: ia });
+      const na = TA.length - 1;
+      let ib = nearestIdx(TB, qn), reached = false;
+      for (let k = 0; k < 200; k++) {
+        const qb = steer(TB[ib].q, qn, PLAN.step);
+        if (!ok(qb) || !edgeFree(TB[ib].q, qb, ok)) break;
+        TB.push({ q: qb, p: ib });
+        ib = TB.length - 1;
+        if (maxDiff(qb, qn) < 1e-9) { reached = true; break; }
+      }
+      if (reached) {
+        const i0 = a === 0 ? na : ib, i1 = a === 0 ? ib : na;
+        return branch(T0, i0).concat(branch(T1, i1).reverse().slice(1));
+      }
+    }
+    a = 1 - a;
+  }
+  return null;
+}
+
+// ---- playback: arm and key move together; the key is attached from stage 2 on ----
+async function playSteps(steps, kc) {
+  const keyMesh = sceneryGroup.children[0];
+  keyMesh.matrixAutoUpdate = false;
+  const free = new THREE.Matrix4().makeTranslation(kc[0], kc[1], kc[2]);
+  for (const s of steps) {
+    pose(s.q);
+    keyMesh.matrix.copy(s.attached ? frames(s.q).joint7.clone().multiply(TOUCH_T) : free);
+    s.q.forEach((v, i) => {
+      JOINTS[i].value = v / RAD;
+      $(`s${i}`).value = v / RAD;
+      $(`v${i}`).textContent = (v / RAD).toFixed(1) + ' deg';
+    });
+    render();
+    await new Promise(r => setTimeout(r, 30));
+  }
+}
+
+async function runTask() {
+  if (planning) return;
+  planning = true;
+  $('runTask').disabled = true;
+  try {
+    const B = build(ST);
+    const kc = B.kc, bc = B.bc, home = DATA.home.map(d => d * RAD);
+    const freeOK = q => !collides(q, 'free', B);
+
+    setPlanStatus('Stage 1/3: home to the key');
+    const qPre = ikTouch([kc[0], kc[1], kc[2] + 0.08], home);
+    if (!qPre || !freeOK(qPre)) return planFail('no collision-free pose above the key');
+    const s1 = await rrt(home, qPre, freeOK, 'Stage 1/3');
+    if (!s1) return planFail('stage 1: no path from home to above the key');
+
+    setPlanStatus('Stage 1/3: lowering onto the key');
+    const s2 = lineIK(qPre, kc, q => !collides(q, 'approach', B));
+    if (!s2) return planFail('stage 1: the final approach to the key is blocked');
+    const qG = s2[s2.length - 1];
+
+    setPlanStatus('Stage 2/3: carrying the key around the obstacles');
+    const qP = ikTouch([bc[0], bc[1], bc[2] + 0.08], qG);
+    if (!qP || collides(qP, 'carry', B)) return planFail('no collision-free pose above the keybox');
+    const s3 = await rrt(qG, qP, q => !collides(q, 'carry', B), 'Stage 2/3');
+    if (!s3) return planFail('stage 2: no path around the obstacles');
+
+    setPlanStatus('Stage 3/3: lowering the key into the keybox');
+    const s4 = lineIK(qP, bc, q => !collides(q, 'place', B));
+    if (!s4) return planFail('stage 3: the final lowering into the keybox is blocked');
+    const qEnd = s4[s4.length - 1];
+    const success = hitsAny(keyAt(frames(qEnd).joint7.clone().multiply(TOUCH_T)), [B.box]);
+
+    const steps = [
+      ...s1.map(q => ({ q, attached: false })),
+      ...s2.map(q => ({ q, attached: false })),
+      ...s3.map(q => ({ q, attached: true })),
+      ...s4.map(q => ({ q, attached: true })),
+    ];
+    await playSteps(steps, kc);
+    setPlanStatus(success ? 'SUCCESS: the key is inside the keybox'
+                          : 'Finished, but the key did not reach the keybox');
+  } catch (e) {
+    planFail('error: ' + e.message);
+  } finally {
+    planning = false;
+    $('runTask').disabled = false;
+  }
+}
+
+{
+  const bar = document.createElement('div');
+  bar.className = 'row';
+  bar.innerHTML = '<button id="runTask">Run task</button>';
+  $('readout').after(bar);
+  $('runTask').onclick = runTask;
+}
 setAll(DATA.home);
 </script>
 </body>
