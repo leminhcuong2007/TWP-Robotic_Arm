@@ -52,6 +52,7 @@ add_library(puma_core STATIC
     src/kinematics.cpp
     src/jacobian.cpp
     src/ik_numeric.cpp
+    src/ik_analytic.cpp
     src/trajectory.cpp
     src/grasp_ik.cpp
     src/attached_key.cpp
@@ -86,10 +87,13 @@ enable_testing()
 
 set(PUMA_TESTS
     test_kinematics
+    test_ik_fitted
     test_jacobian
     test_ik_numeric
+    test_ik_fitted_special
     test_trajectory
     test_geometry
+    test_geometry_sphere
     test_link_model
     test_capsule_checker
     test_collision_trajectory
@@ -104,6 +108,8 @@ set(PUMA_TESTS
     test_collision_parts
     test_grasp_ik
     test_attached_key
+    test_bridge_parity
+    test_convex_symmetry
 )
 
 foreach(name IN LISTS PUMA_TESTS)

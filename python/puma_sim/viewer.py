@@ -71,7 +71,6 @@ LINK_RADII = [0.08, 0.06, 0.06, 0.05, 0.04, 0.04]
 
 # Joint 7. Its frame origin is at the centre of the top of connector 6-7, in joint 6's frame. Its axes also match joint 6's: Ox7 = Ox6, Oy7 = Oy6, Oz7 = Oz6.
 
-
 def _rotation_from_y(direction):
     """Rotation that takes the local +y axis onto the unit vector `direction`."""
     u = np.array([0.0, 1.0, 0.0])
@@ -83,7 +82,6 @@ def _rotation_from_y(direction):
     k = axis / s
     K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
     return np.eye(3) + s * K + (1 - c) * (K @ K)
-
 
 def _segment_matrix(p0, p1):
     """Transform that maps a unit cylinder (height 1, along local y) onto p0 -> p1."""
@@ -99,16 +97,6 @@ def _segment_matrix(p0, p1):
     M[:3, 3] = 0.5 * (p0 + p1)
     return M
 
-
-
-
-
-
-
-
-
-
-
 def _solid_cylinder_local(r, z0, z1):
     """Transform that turns a unit meshcat cylinder (height 1, along local y)
     into a solid cylinder on the z axis, from z0 to z1, with radius r."""
@@ -116,7 +104,6 @@ def _solid_cylinder_local(r, z0, z1):
     T = np.eye(4)
     T[2, 3] = 0.5 * (z0 + z1)
     return T @ _rot_x(np.pi / 2) @ S
-
 
 def _y_cylinder_local(r, y0, y1, xc, zc):
     """Transform for a solid cylinder along the y axis, from y0 to y1, with its
@@ -127,7 +114,6 @@ def _y_cylinder_local(r, y0, y1, xc, zc):
     T[1, 3] = 0.5 * (y0 + y1)
     T[2, 3] = zc
     return T @ S
-
 
 def _ring_geometry(r_in, r_out, z0, z1, n=96):
     """Hollow cylinder (ring) as a triangle mesh. Faces are added in both
@@ -152,17 +138,12 @@ def _ring_geometry(r_in, r_out, z0, z1, n=96):
     F = np.vstack([F, F[:, ::-1]])
     return g.TriangularMeshGeometry(V, F)
 
-
-# ---- Joint 3 plate: 2D region in the (x, z) plane, with two holes ----
-
 def _circle_points(c, r, n):
     th = np.linspace(0.0, 2.0 * np.pi, n, endpoint=False)
     return np.column_stack([c[0] + r * np.cos(th), c[1] + r * np.sin(th)])
 
-
 def _hole_count(h, spacing):
     return max(16, int(np.ceil(2.0 * np.pi * h / spacing)))
-
 
 def _convex_hull(P):
     """Counter-clockwise convex hull (monotone chain)."""
@@ -182,7 +163,6 @@ def _convex_hull(P):
         upper.append(p)
     return np.array(lower[:-1] + upper[:-1])
 
-
 def _subdivide(hull, spacing):
     """Points along the hull edges, at most `spacing` apart."""
     out = []
@@ -194,7 +174,6 @@ def _subdivide(hull, spacing):
             out.append(p + t * (q - p))
     return np.array(out)
 
-
 def _dist_inside_hull(P, hull):
     """Signed distance from each point to the hull: positive inside, for a CCW hull."""
     A = hull
@@ -203,7 +182,6 @@ def _dist_inside_hull(P, hull):
     cr = E[None, :, 0] * (P[:, 1, None] - A[None, :, 1]) - E[None, :, 1] * (P[:, 0, None] - A[None, :, 0])
     return (cr / lens[None, :]).min(axis=1)
 
-
 def _seg_dist(P, Q, c):
     """Distance from point c to each segment P[k]-Q[k]."""
     d = Q - P
@@ -211,7 +189,6 @@ def _seg_dist(P, Q, c):
     t = np.clip(((c - P) * d).sum(axis=1) / den, 0.0, 1.0)
     closest = P + t[:, None] * d
     return np.linalg.norm(closest - c, axis=1)
-
 
 def _plate_triangles(plate, spacing):
     """Triangulate the plate's (x, z) region with its two holes removed.
@@ -262,7 +239,6 @@ def _plate_triangles(plate, spacing):
 
     return pts, tri[keep]
 
-
 def _plate_mesh(plate, spacing):
     """Joint 3 plate as a solid: the triangulated region extruded along y."""
     pts, tris = _plate_triangles(plate, spacing)
@@ -282,13 +258,6 @@ def _plate_mesh(plate, spacing):
     F = np.vstack([tris, tris + n, np.array(walls, dtype=int)])
     F = np.vstack([F, F[:, ::-1]])
     return g.TriangularMeshGeometry(V, F)
-
-
-
-
-
-
-
 
 def _rect_hole_triangles(u0, u1, v0, v1, cu, cv, r, spacing):
     """Triangles of the rectangle [u0, u1] x [v0, v1] with one circular hole at (cu, cv).
@@ -318,7 +287,6 @@ def _rect_hole_triangles(u0, u1, v0, v1, cu, cv, r, spacing):
     for k in range(3):
         keep &= _seg_dist(P[:, k], P[:, (k + 1) % 3], centre) >= limit
     return pts, N, tri[keep]
-
 
 def _joint4_mesh(spacing=2.5 * MM):
     """Joint 4 as a solid: the outline extruded along +y by the thickness, with a
@@ -383,7 +351,6 @@ def _joint4_mesh(spacing=2.5 * MM):
     F = np.vstack([F, F[:, ::-1]])
     return g.TriangularMeshGeometry(V, F)
 
-
 def _box_with_through_hole_mesh(x0, x1, half_y, half_z, hole_r, spacing=2.5 * MM):
     """Box along x from x0 to x1, cross-section 2*half_y by 2*half_z, with a hole of
     radius hole_r along the x axis (y = z = 0) that goes all the way through."""
@@ -403,9 +370,8 @@ def _box_with_through_hole_mesh(x0, x1, half_y, half_z, hole_r, spacing=2.5 * MM
     F = np.vstack([F, F[:, ::-1]])
     return g.TriangularMeshGeometry(V, F)
 
-
 class PumaViewer:
-    def __init__(self, scene_path=None, open_browser=True, show_sticks=True):
+    def __init__(self, scene_path=None, open_browser=True, show_sticks=False):
         if scene_path is None:
             self.spheres = np.zeros((0, 4))
             self.boxes = np.zeros((0, 15))
@@ -415,6 +381,8 @@ class PumaViewer:
         self.vis = meshcat.Visualizer()
         self.vis.delete()
         self._colliding = None  # unknown until the first set_q
+        self._meshes = {}      # name -> (geometry, normal colour)
+        self._placements = {}  # name -> last 4x4 transform
 
         for i in range(6):
             self.vis[f"capsules/cap{i}"].set_object(
@@ -423,6 +391,9 @@ class PumaViewer:
         for i in range(6):
             self.vis[f"links/link{i}"].set_object(
                 g.Cylinder(1.0, LINK_RADIUS), g.MeshLambertMaterial(color=LINK_COLOR))
+            self.vis[f"links_hit/link{i}"].set_object(
+                g.Cylinder(1.0, LINK_RADIUS), g.MeshLambertMaterial(color=COLLISION_COLOR))
+            self.vis[f"links_hit/link{i}"].set_property("visible", False)
         for i in range(7):
             self.vis[f"joints/joint{i}"].set_object(
                 g.Sphere(JOINT_RADIUS), g.MeshLambertMaterial(color=JOINT_COLOR))
@@ -463,18 +434,18 @@ class PumaViewer:
         """Joint 1 is fixed. Its three parts never move, so each transform is set once."""
         self.vis["joint1/base_disk"].set_object(
             g.Cylinder(1.0, 1.0), g.MeshLambertMaterial(color=JOINT1_COLOR))
-        self.vis["joint1/base_disk"].set_transform(
-            _solid_cylinder_local(BASE_DISK["r"], BASE_DISK["z0"], BASE_DISK["z1"]))
+        self._move("joint1/base_disk",
+                   _solid_cylinder_local(BASE_DISK["r"], BASE_DISK["z0"], BASE_DISK["z1"]))
 
-        self.vis["joint1/lower_body"].set_object(
-            g.Cylinder(1.0, 1.0), g.MeshLambertMaterial(color=JOINT1_COLOR))
-        self.vis["joint1/lower_body"].set_transform(
-            _solid_cylinder_local(LOWER_BODY["r"], LOWER_BODY["z0"], LOWER_BODY["z1"]))
+        self._put("joint1/lower_body", g.Cylinder(1.0, 1.0), JOINT1_COLOR)
+        self._move("joint1/lower_body",
+                   _solid_cylinder_local(LOWER_BODY["r"], LOWER_BODY["z0"], LOWER_BODY["z1"]))
 
-        self.vis["joint1/upper_ring"].set_object(
-            _ring_geometry(UPPER_RING["r_in"], UPPER_RING["r_out"],
-                           UPPER_RING["z0"], UPPER_RING["z1"]),
-            g.MeshLambertMaterial(color=JOINT1_COLOR))
+        self._put("joint1/upper_ring",
+                  _ring_geometry(UPPER_RING["r_in"], UPPER_RING["r_out"],
+                                 UPPER_RING["z0"], UPPER_RING["z1"]),
+                  JOINT1_COLOR)
+        self._move("joint1/upper_ring", np.eye(4))
 
     def _add_link2(self):
         """Link 2 parts. Their transforms are relative to the link 2 frame, which
@@ -487,24 +458,20 @@ class PumaViewer:
         ]
         names = ["link2/part1", "link2/part2", "link2/part3"]
         for name in names:
-            self.vis[name].set_object(
-                g.Cylinder(1.0, 1.0), g.MeshLambertMaterial(color=LINK2_COLOR))
+            self._put(name, g.Cylinder(1.0, 1.0), LINK2_COLOR)
 
     def _add_joint3(self):
         """Joint 3 plate. The mesh is built in the joint 3 frame, so only the frame
         transform changes with q1 and q2."""
-        self.vis["joint3/plate"].set_object(
-            _plate_mesh(PLATE, PLATE_SPACING), g.MeshLambertMaterial(color=JOINT3_COLOR))
+        self._put("joint3/plate", _plate_mesh(PLATE, PLATE_SPACING), JOINT3_COLOR)
 
     def _add_joint4(self):
         """Joint 4 plate, built in the joint 4 frame. The connector is fixed to
         joint 3, so its local transform is computed once here."""
-        self.vis["joint4/plate"].set_object(
-            _joint4_mesh(), g.MeshLambertMaterial(color=JOINT4_COLOR))
+        self._put("joint4/plate", _joint4_mesh(), JOINT4_COLOR)
         self._connector_local = _y_cylinder_local(
             CONNECTOR["r"], CONNECTOR["y0"], CONNECTOR["y1"], CONNECTOR["xc"],CONNECTOR["zc"])
-        self.vis["joint3/connector"].set_object(
-            g.Cylinder(1.0, 1.0), g.MeshLambertMaterial(color=JOINT3_COLOR))
+        self._put("joint3/connector", g.Cylinder(1.0, 1.0), JOINT3_COLOR)
 
     def _add_joint5(self):
         """Joint 5 in its own frame. The cut block is 50 (x) x 40 (y) x 12 (z) mm, centred on
@@ -533,7 +500,7 @@ class PumaViewer:
             ("joint5/part3_bottom", ring_bottom, _trans_xyz([cx, 0.0, 0.0])),
         ]
         for name, geom, _ in self._j5:
-            self.vis[name].set_object(geom, g.MeshLambertMaterial(color=JOINT5_COLOR))
+            self._put(name, geom, JOINT5_COLOR)
 
     def _add_joint6(self):
         """Joint 6 in its own frame: connector 5-6, two bosses, and the link box with a through
@@ -551,7 +518,7 @@ class PumaViewer:
              np.eye(4)),
         ]
         for name, geom, _ in self._j6:
-            self.vis[name].set_object(geom, g.MeshLambertMaterial(color=JOINT6_COLOR))
+            self._put(name, geom, JOINT6_COLOR)
 
     def _add_joint7(self):
         """Joint 7 in its own frame: connector 6-7 (along Ox) and the hand at its free end.
@@ -565,14 +532,28 @@ class PumaViewer:
             ("joint7/hand", g.Box([cube, cube, cube]), hand_local),
         ]
         for name, geom, _ in self._j7:
-            self.vis[name].set_object(geom, g.MeshLambertMaterial(color=JOINT7_COLOR))
+            self._put(name, geom, JOINT7_COLOR)
+
+    def _put(self, name, geom, color):
+        """Create a mesh part and remember its geometry and normal colour."""
+        self._meshes[name] = (geom, color)
+        self.vis[name].set_object(geom, g.MeshLambertMaterial(color=color))
+
+    def _move(self, name, tf):
+        """Place a mesh part and remember its transform, so a recolour can restore it."""
+        self._placements[name] = tf
+        self.vis[name].set_transform(tf)
 
     def _paint_links(self, colliding):
-        """Recolor the links only when the collision state changes."""
-        color = COLLISION_COLOR if colliding else LINK_COLOR
+        """Recolour the mesh red in collision, restoring each placement, and toggle the sticks."""
+        for name, (geom, color) in self._meshes.items():
+            shade = COLLISION_COLOR if colliding else color
+            self.vis[name].set_object(geom, g.MeshLambertMaterial(color=shade))
+            if name in self._placements:
+                self.vis[name].set_transform(self._placements[name])
         for i in range(6):
-            self.vis[f"links/link{i}"].set_object(
-                g.Cylinder(1.0, LINK_RADIUS), g.MeshLambertMaterial(color=color))
+            self.vis[f"links/link{i}"].set_property("visible", not colliding)
+            self.vis[f"links_hit/link{i}"].set_property("visible", colliding)
         self._colliding = colliding
 
     def set_q(self, q):
@@ -589,15 +570,15 @@ class PumaViewer:
         F = forward_joint_frames(q)
         link2_tf = _trans_z(LINK2_ORIGIN_Z) @ _rot_z(q[0])
         for name, local in zip(["link2/part1", "link2/part2", "link2/part3"], self._link2_local):
-            self.vis[name].set_transform(link2_tf @ local)
+            self._move(name, link2_tf @ local)
 
-        self.vis["joint3/plate"].set_transform(F["joint3"])
-        self.vis["joint3/connector"].set_transform(F["joint3"] @ self._connector_local)
-        self.vis["joint4/plate"].set_transform(F["joint4"])
+        self._move("joint3/plate", F["joint3"])
+        self._move("joint3/connector", F["joint3"] @ self._connector_local)
+        self._move("joint4/plate", F["joint4"])
 
         for name, _, local in self._j5:
-            self.vis[name].set_transform(F["joint5"] @ local)
+            self._move(name, F["joint5"] @ local)
         for name, _, local in self._j6:
-            self.vis[name].set_transform(F["joint6"] @ local)
+            self._move(name, F["joint6"] @ local)
         for name, _, local in self._j7:
-            self.vis[name].set_transform(F["joint7"] @ local)
+            self._move(name, F["joint7"] @ local)

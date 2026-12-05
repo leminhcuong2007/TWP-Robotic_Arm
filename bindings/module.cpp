@@ -3,28 +3,29 @@
 
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
+#include <pybind11/stl.h>
 
+#include <cstdint>
 #include <stdexcept>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "puma/collision/capsule_checker.hpp"
-#include "puma/collision/link_model.hpp"
-#include "puma/collision/convex_shape.hpp"
-#include "puma/dh.hpp"
-#include <variant>
-#include <pybind11/stl.h>
 #include "puma/collision/compound_obstacle.hpp"
-#include "shape_io.hpp"
+#include "puma/collision/convex_shape.hpp"
+#include "puma/collision/link_model.hpp"
+#include "puma/dh.hpp"
+#include "puma/ik_analytic.hpp"
 #include "puma/ik_numeric.hpp"
 #include "puma/jacobian.hpp"
 #include "puma/kinematics.hpp"
 #include "puma/planning/retime.hpp"
 #include "puma/planning/rrt_connect.hpp"
 #include "puma/planning/smoothing.hpp"
-#include <cstdint>
 #include "puma/trajectory.hpp"
 #include "puma/types.hpp"
+#include "shape_io.hpp"
 
 namespace py = pybind11;
 
@@ -109,6 +110,20 @@ py::dict fromTrajectory(const puma::TrajectoryResult& r) {
     return d;
 }
 
+// (n, 6) array to a vector of joint vectors.
+std::vector<puma::JointVector> toPath(const py::array_t<double>& a) {
+    if (a.ndim() != 2 || a.shape(1) != 6)
+        throw std::invalid_argument("path must have shape (n, 6)");
+    auto m = a.unchecked<2>();
+    std::vector<puma::JointVector> p;
+    for (py::ssize_t i = 0; i < m.shape(0); ++i) {
+        puma::JointVector q;
+        for (int j = 0; j < 6; ++j) q(j) = m(i, j);
+        p.push_back(q);
+    }
+    return p;
+}
+
 }  // namespace
 
 PYBIND11_MODULE(puma_core, m) {
@@ -144,6 +159,11 @@ PYBIND11_MODULE(puma_core, m) {
         return fromJoint(*sol);
     }, py::arg("target"), py::arg("seed"),
     "Damped least-squares IK. Returns joint array, or None if not converged.");
+
+    m.def("ik_analytic", [](const py::array_t<double>& target) {
+        return fromJointList(puma::solveAnalyticIK(toTransform(target)));
+    }, py::arg("target"),
+    "All analytic IK solutions within joint limits, shape (n, 6). May be empty.");
 
     m.def("quintic_joint_path", [](const py::array_t<double>& q0,
                                    const py::array_t<double>& q1,
@@ -200,20 +220,6 @@ PYBIND11_MODULE(puma_core, m) {
     }, py::arg("q"), py::arg("spheres"), py::arg("boxes"),
     "True if any link penetrates any obstacle.");
 
-    // (n, 6) array to a vector of joint vectors.
-    auto toPath = [](const py::array_t<double>& a) {
-        if (a.ndim() != 2 || a.shape(1) != 6)
-            throw std::invalid_argument("path must have shape (n, 6)");
-        auto m = a.unchecked<2>();
-        std::vector<puma::JointVector> p;
-        for (py::ssize_t i = 0; i < m.shape(0); ++i) {
-            puma::JointVector q;
-            for (int j = 0; j < 6; ++j) q(j) = m(i, j);
-            p.push_back(q);
-        }
-        return p;
-    };
-
     m.def("plan_rrt_connect", [](const py::array_t<double>& q_start,
                                  const py::array_t<double>& q_goal,
                                  const py::array_t<double>& spheres,
@@ -238,18 +244,18 @@ PYBIND11_MODULE(puma_core, m) {
     py::arg("step") = 0.1, py::arg("edge_step") = 0.02,
     "RRT-Connect in joint space. Returns dict: ok, reason, iterations, path (n, 6).");
 
-    m.def("shortcut_path", [toPath](const py::array_t<double>& path,
-                                    const py::array_t<double>& spheres,
-                                    const py::array_t<double>& boxes) {
+    m.def("shortcut_path", [](const py::array_t<double>& path,
+                              const py::array_t<double>& spheres,
+                              const py::array_t<double>& boxes) {
         const puma::CapsuleChecker chk(toObstacles(spheres, boxes));
         return fromJointList(puma::shortcutPath(toPath(path), chk));
     }, py::arg("path"), py::arg("spheres"), py::arg("boxes"),
     "Random collision-free shortcuts. Returns the surviving vertices, shape (n, 6).");
 
-    m.def("retime_waypoints", [toPath](const py::array_t<double>& waypoints,
-                                       std::size_t steps,
-                                       const py::array_t<double>& spheres,
-                                       const py::array_t<double>& boxes) {
+    m.def("retime_waypoints", [](const py::array_t<double>& waypoints,
+                                 std::size_t steps,
+                                 const py::array_t<double>& spheres,
+                                 const py::array_t<double>& boxes) {
         const puma::CapsuleChecker chk(toObstacles(spheres, boxes));
         const puma::RetimeResult r = puma::retimeWaypoints(toPath(waypoints), steps, chk);
         py::dict d;

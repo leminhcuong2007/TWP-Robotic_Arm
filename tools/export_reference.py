@@ -15,20 +15,20 @@ import numpy as np
 DEG = np.pi / 180.0
 INCH = 0.0254
 
-# Standard DH parameters (meters, radians)
-D = np.array([26.45 * INCH, 0.0, 0.15005, 0.4318, 0.0, 0.0])
-A = np.array([0.0, 0.4318, 0.0203, 0.0, 0.0, 0.0])
-ALPHA = np.array([np.pi / 2, 0.0, -np.pi / 2, np.pi / 2, -np.pi / 2, 0.0])
-THETA_OFFSET = np.zeros(6)
+# Fitted model, copied from include/puma/dh.hpp (regenerate if dh.hpp changes).
+D = np.array([0.6, 0.0, 0.18, 0.45785357107044855, 0.0, 0.04])
+A = np.array([0.0, 0.5, 0.11, 0.0, 0.0, 0.0])
+ALPHA = np.array([np.pi / 2, 0.0, -np.pi / 2, np.pi / 2, np.pi / 2, 0.0])
+THETA_OFFSET = np.array([np.pi, -np.pi, -np.pi / 2, np.pi, np.pi, 0.0])
 
 QLIM = np.array([
-    [-160, 160],
-    [-110, 110],
-    [-135, 135],
-    [-266, 266],
-    [-100, 100],
-    [-266, 266],
-]) * DEG
+    [-2.7925268031909272, 2.7925268031909272],
+    [-2.1816615649929121, 2.1816615649929121],
+    [-2.3561944901923448, 2.3561944901923448],
+    [-2.4434609527920612, 2.4434609527920612],
+    [-1.7453292519943295, 1.7453292519943295],
+    [-4.6425758103049164, 4.6425758103049164],
+])
 
 N_RANDOM = 5000
 SEED = 0
