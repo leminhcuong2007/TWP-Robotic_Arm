@@ -1,0 +1,6 @@
+inflate = 0.0000 m
+largest joint step between samples: 0.0147 rad
+full path:  199 samples, min clearance 0.00512 m at t = 2.283 s
+densified:  1981 points, min clearance 0.00511 m at t = 2.277 s
+direct joint path blocked: yes
+no contact anywhere on the densified path

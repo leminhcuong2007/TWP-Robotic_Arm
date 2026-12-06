@@ -1,11 +1,3 @@
-// Analytic IK singularities and limits, fitted model (include/puma/dh.hpp).
-// Criteria fixed before the run (date: [fill in]):
-//   target frame: DH frame 6 (forwardAllFrames(q)[6])
-//   per case, pass if ALL hold:
-//     - every returned solution is finite (no NaN/Inf)
-//     - every returned solution has pose error <= 1e-6 against the target
-//     - if the case is unreachable, the returned list is empty
-//   case list is fixed in this file and is not changed after the run.
 #include <cmath>
 #include <cstdio>
 #include <limits>

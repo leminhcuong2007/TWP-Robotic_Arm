@@ -1,14 +1,5 @@
 #pragma once
 
-// PUMA 560 kinematic parameters, fitted to the measured chain by tools/fit_dh.py.
-// Generated 2026-11-19 11:50. Largest deviation from the measured chain over 500 random poses: 2.03e-12.
-//
-// Convention: STANDARD Denavit-Hartenberg (see src/kinematics.cpp).
-//   T_i = RotZ(theta_i) * TransZ(d_i) * TransX(a_i) * RotX(alpha_i)
-//   theta_i = q_i + theta_offset_i
-// PUMA560_TOOL maps DH frame 6 to the measured end frame (joint 7 frame at q = 0).
-// Units: meters and radians.
-
 #include <array>
 
 namespace puma {

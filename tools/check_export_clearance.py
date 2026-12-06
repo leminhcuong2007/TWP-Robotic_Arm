@@ -23,7 +23,7 @@ import puma_core as pc
 from puma_sim.scene import PLAN_MARGIN, inflate_scene, load_scene
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-SCENE = ROOT / "scenes" / "measured_scene.yaml"
+SCENE = ROOT / "scenes" / "boss_scene_cluttered.yaml"
 DENSE = 10
 
 inflate = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0

@@ -1,6 +1,0 @@
-random pairs: 200
-max |dist(A,B) - dist(B,A)|: 4.940e-12 m (tolerance 1e-09)
-intersection mismatches: 0 / 200
-boundary mismatches: 0 / 200
-contact pair distance: 0.000e+00 m (tolerance 1e-06)
-ALL PASS

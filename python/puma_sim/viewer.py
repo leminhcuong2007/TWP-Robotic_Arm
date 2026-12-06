@@ -1,16 +1,3 @@
-"""Meshcat viewer for the PUMA 560. Geometry is built once; each pose only
-updates transforms. Links turn red when the arm is in collision with a scene.
-
-Joint 1 is fixed: base disk, lower body, and upper ring. Link 2 sits on top of
-joint 1 at z = 0.4 m and turns about the vertical z axis with q1. Joint 3 is a
-plate in the xz plane of its own frame. It pivots about that frame's y axis with
-q2, and its frame origin is at z = 0.2 m in the link 2 frame. All lengths are
-converted from mm to m here. Pass show_sticks=False to hide the stick model.
-
-Joint 4 is a plate in its own xz-plane frame, joined to joint 3 by a connector.
-It turns about the connector axis (parallel to y) with q3.
-
-The joint 3 plate uses matplotlib.tri for triangulation."""
 import numpy as np
 import meshcat
 import meshcat.geometry as g
@@ -40,36 +27,6 @@ JOINT7_COLOR = 0x40A0A0
 
 # Must match LINK_RADII in include/puma/collision/link_model.hpp.
 LINK_RADII = [0.08, 0.06, 0.06, 0.05, 0.04, 0.04]
-
-# All measurements are in mm. MM converts them to m.
-
-# Joint 1 (fixed). Origin at the base of part 1.
-
-# Link 2. Its frame origin sits at z = 400 mm in the base frame, on the axis of q1.
-# Center of part 3 in the link 2 frame (x, z), in mm.
-
-# Joint 3. Frame origin at (0, 0, 200 mm) in the link 2 frame, on the pivot axis.
-# The plate is given in that frame: circle 1 centered at the origin, circle 2 at
-# x = 500 mm (beginning position), thickness along y from 200 to 300 mm.
-
-# Joint 4. Local frame aligned with the global axes at the beginning position,
-# origin at the midpoint of side AD (global (480, 160, 610) mm). The plate lies in
-# the local x, z plane (z = local y) and is 40 mm thick along +y.
-# Blind hole on face BCC'B': axis perpendicular to the face, into the solid, centred on O
-# (intersection of the diagonals of the face). Radius 10 mm, depth 40 mm.
-
-# Joint 5. Local origin at the centre of the connector's upper surface, which is the centre O
-# of the joint 4 hole. Ox points out of the hole, Oy up, Oz sideways (global -y at the start).
-# In the joint 4 frame the origin is (450, 20, 100) mm: x of face BCC'B', thickness centre, v centre.
-# Joint 5 axes expressed in the joint 4 frame: Ox -> +x, Oy -> +z, Oz -> -y.
-# Axis of part 3 is local Oz at x = JOINT5_PART3_CX; the circle passes through the corners
-# of shape 2 at x = 10 mm, where y = +/-17.5 mm.
-# Connector from joint 3 to joint 4: r 25, along y from 200 to 300 mm, in the joint 3 frame.
-
-# Joint 6. Its frame origin is at the centre of connector 5-6, in joint 5's frame at
-# (27.8536, 0, 34) mm. Its axes match joint 5's: Ox6 = Ox5, Oy6 = Oz5, Oz6 = -Oy5.
-
-# Joint 7. Its frame origin is at the centre of the top of connector 6-7, in joint 6's frame. Its axes also match joint 6's: Ox7 = Ox6, Oy7 = Oy6, Oz7 = Oz6.
 
 def _rotation_from_y(direction):
     """Rotation that takes the local +y axis onto the unit vector `direction`."""
@@ -371,7 +328,7 @@ def _box_with_through_hole_mesh(x0, x1, half_y, half_z, hole_r, spacing=2.5 * MM
     return g.TriangularMeshGeometry(V, F)
 
 class PumaViewer:
-    def __init__(self, scene_path=None, open_browser=True, show_sticks=False):
+    def __init__(self, scene_path=None, open_browser=True):
         if scene_path is None:
             self.spheres = np.zeros((0, 4))
             self.boxes = np.zeros((0, 15))
@@ -380,23 +337,9 @@ class PumaViewer:
 
         self.vis = meshcat.Visualizer()
         self.vis.delete()
-        self._colliding = None  # unknown until the first set_q
+        self._colliding = None
         self._meshes = {}      # name -> (geometry, normal colour)
         self._placements = {}  # name -> last 4x4 transform
-
-        for i in range(6):
-            self.vis[f"capsules/cap{i}"].set_object(
-                g.Cylinder(1.0, LINK_RADII[i]),
-                g.MeshLambertMaterial(color=CAPSULE_COLOR, transparent=True, opacity=0.25))
-        for i in range(6):
-            self.vis[f"links/link{i}"].set_object(
-                g.Cylinder(1.0, LINK_RADIUS), g.MeshLambertMaterial(color=LINK_COLOR))
-            self.vis[f"links_hit/link{i}"].set_object(
-                g.Cylinder(1.0, LINK_RADIUS), g.MeshLambertMaterial(color=COLLISION_COLOR))
-            self.vis[f"links_hit/link{i}"].set_property("visible", False)
-        for i in range(7):
-            self.vis[f"joints/joint{i}"].set_object(
-                g.Sphere(JOINT_RADIUS), g.MeshLambertMaterial(color=JOINT_COLOR))
 
         for i, row in enumerate(self.spheres):
             self.vis[f"obstacles/sphere{i}"].set_object(
@@ -423,10 +366,7 @@ class PumaViewer:
         self._add_joint6()
         self._add_joint7()
 
-        if not show_sticks:
-            for name in ("links", "joints", "capsules"):
-                self.vis[name].set_property("visible", False)
-
+        self.set_q(np.array([0.0, np.pi / 2, -np.pi / 2, 0.0, 0.0, 0.0]))
         if open_browser:
             self.vis.open()
 
@@ -526,7 +466,7 @@ class PumaViewer:
         r, L, cube = JOINT7_R, JOINT7_L, JOINT7_CUBE
         conn_local = (_trans_xyz([-L / 2, 0.0, 0.0]) @ _rot_z(-np.pi / 2)
                       @ np.diag([r, L, r, 1.0]))
-        hand_local = _trans_xyz([-L - cube / 2, 0.0, 0.0])
+        hand_local = _trans_xyz([cube / 2, 0.0, 0.0])
         self._j7 = [
             ("joint7/connector", g.Cylinder(1.0, 1.0), conn_local),
             ("joint7/hand", g.Box([cube, cube, cube]), hand_local),
@@ -540,45 +480,43 @@ class PumaViewer:
         self.vis[name].set_object(geom, g.MeshLambertMaterial(color=color))
 
     def _move(self, name, tf):
-        """Place a mesh part and remember its transform, so a recolour can restore it."""
+        """Place a mesh part and remember its transform."""
         self._placements[name] = tf
         self.vis[name].set_transform(tf)
 
     def _paint_links(self, colliding):
-        """Recolour the mesh red in collision, restoring each placement, and toggle the sticks."""
+        """Recolour every mesh part red in collision and restore its placement."""
         for name, (geom, color) in self._meshes.items():
             shade = COLLISION_COLOR if colliding else color
             self.vis[name].set_object(geom, g.MeshLambertMaterial(color=shade))
             if name in self._placements:
                 self.vis[name].set_transform(self._placements[name])
-        for i in range(6):
-            self.vis[f"links/link{i}"].set_property("visible", not colliding)
-            self.vis[f"links_hit/link{i}"].set_property("visible", colliding)
         self._colliding = colliding
+
+    def pose_dict(self, q):
+        """Transform of every moving mesh part at joint vector q, as {name: 4x4}."""
+        q = np.asarray(q, dtype=float)
+        F = forward_joint_frames(q)
+        link2_tf = _trans_z(LINK2_ORIGIN_Z) @ _rot_z(q[0])
+        out = {}
+        for name, local in zip(["link2/part1", "link2/part2", "link2/part3"], self._link2_local):
+            out[name] = link2_tf @ local
+        out["joint3/plate"] = F["joint3"]
+        out["joint3/connector"] = F["joint3"] @ self._connector_local
+        out["joint4/plate"] = F["joint4"]
+        for name, _, local in self._j5:
+            out[name] = F["joint5"] @ local
+        for name, _, local in self._j6:
+            out[name] = F["joint6"] @ local
+        for name, _, local in self._j7:
+            out[name] = F["joint7"] @ local
+        return out
 
     def set_q(self, q):
         """Draw the arm at joint vector q (radians, length 6)."""
         q = np.asarray(q, dtype=float)
-        origins = pc.forward_all_frames(q)[:, :3, 3]
-        caps = pc.link_capsules(q)  # shape (6, 2, 3)
-
         colliding = pc.in_collision(q, self.spheres, self.boxes)
         if colliding != self._colliding:
             self._paint_links(colliding)
-
-        # All joint frames for this pose, from one function.
-        F = forward_joint_frames(q)
-        link2_tf = _trans_z(LINK2_ORIGIN_Z) @ _rot_z(q[0])
-        for name, local in zip(["link2/part1", "link2/part2", "link2/part3"], self._link2_local):
-            self._move(name, link2_tf @ local)
-
-        self._move("joint3/plate", F["joint3"])
-        self._move("joint3/connector", F["joint3"] @ self._connector_local)
-        self._move("joint4/plate", F["joint4"])
-
-        for name, _, local in self._j5:
-            self._move(name, F["joint5"] @ local)
-        for name, _, local in self._j6:
-            self._move(name, F["joint6"] @ local)
-        for name, _, local in self._j7:
-            self._move(name, F["joint7"] @ local)
+        for name, tf in self.pose_dict(q).items():
+            self._move(name, tf)

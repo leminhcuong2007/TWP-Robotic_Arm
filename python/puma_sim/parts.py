@@ -1,10 +1,3 @@
-"""Shared geometry of the measured PUMA 560.
-
-The viewer draws from this file, and tools/gen_collision_parts.py turns it into the collision
-model for the C++ core. Change a dimension here and both follow.
-
-Units: meters and radians. Dimensions are written in mm and converted with MM.
-"""
 import numpy as np
 
 MM = 1e-3
@@ -31,7 +24,7 @@ PLATE = {
     "y0": 200 * MM, "y1": 300 * MM,
 }
 PLATE_SPACING = 10 * MM  # used by the viewer's mesh
-CONNECTOR = {"r": 25 * MM, "y0": 200 * MM, "y1": 300 * MM, "xc": 500 * MM, "zc": 0.0}
+CONNECTOR = {"r": 50 * MM, "y0": 200 * MM, "y1": 300 * MM, "xc": 500 * MM, "zc": 0.0}
 
 # Joint 4 (turns with q3 about the connector axis). Local frame aligned with the global axes
 # at the beginning position, origin at the midpoint of side AD.

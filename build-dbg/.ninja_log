@@ -1,0 +1,20 @@
+# ninja log v6
+21	214	8182574431865027	C:/Users/lemin/Documents/Finished/TWP-Robotic_Arm/include/puma/collision/measured_parts.hpp	42ad76e1b86df3a8
+315	2031	8182574433060304	CMakeFiles/puma_core.dir/src/planning/retime.cpp.obj	71473e23046a2356
+265	2131	8182574432543012	CMakeFiles/puma_core.dir/src/collision/link_model.cpp.obj	26660b97395ed614
+215	2296	8182574431991600	CMakeFiles/puma_core.dir/src/kinematics.cpp.obj	7fb41f5d0ebf8c0b
+222	2673	8182574432122533	CMakeFiles/puma_core.dir/src/jacobian.cpp.obj	3a5e173cfa02284d
+288	2819	8182574432782618	CMakeFiles/puma_core.dir/src/collision/compound_obstacle.cpp.obj	1384d641c82ad247
+304	3226	8182574432948757	CMakeFiles/puma_core.dir/src/planning/smoothing.cpp.obj	3e72f1a2f6ecbd26
+296	3356	8182574432867143	CMakeFiles/puma_core.dir/src/planning/rrt_connect.cpp.obj	7e025f8e7c49970e
+250	4073	8182574432402040	CMakeFiles/puma_core.dir/src/attached_key.cpp.obj	23e3a2697458fa98
+272	4378	8182574432623737	CMakeFiles/puma_core.dir/src/collision/capsule_checker.cpp.obj	e7640feee3a5a87c
+257	4602	8182574432472090	CMakeFiles/puma_core.dir/src/collision/geometry.cpp.obj	839e1db7605e996c
+326	4608	8182574433199958	CMakeFiles/test_capsule_checker.dir/tests/test_capsule_checker.cpp.obj	4a4f63840520876
+232	6288	8182574432201551	CMakeFiles/puma_core.dir/src/ik_analytic.cpp.obj	1c3495d83917c317
+237	7515	8182574432272371	CMakeFiles/puma_core.dir/src/trajectory.cpp.obj	561987cbb62d61ef
+281	8749	8182574432712822	CMakeFiles/puma_core.dir/src/collision/convex_shape.cpp.obj	32f2b8f830ec0748
+243	11078	8182574432332884	CMakeFiles/puma_core.dir/src/grasp_ik.cpp.obj	f327f766ada4896f
+227	13215	8182574432162586	CMakeFiles/puma_core.dir/src/ik_numeric.cpp.obj	9d92d24dc9e8cf40
+13216	13857	8182574562050195	libpuma_core.a	84dfa6f6ad13a7f
+13857	14148	8182574568469612	test_capsule_checker.exe	5ef5cfab775c6d97

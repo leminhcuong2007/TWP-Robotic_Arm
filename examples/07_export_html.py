@@ -19,6 +19,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCENE = ROOT / "scenes" / "boss_scene.yaml"
 OUT = ROOT / "docs" / "obstacle_course.html"
 FPS = 30
+DURATION_S = 60.0  # total playback time of the full path, in seconds
 STRIDE = 2  # keep every 2nd sample so the file stays small
 
 home = np.array([0.0, np.pi / 2, -np.pi / 2, 0.0, 0.0, 0.0])
@@ -41,20 +42,14 @@ if not retimed["ok"]:
 q_path = retimed["q"][::STRIDE]
 
 viewer = PumaViewer(scene_path=SCENE, open_browser=False)
-anim = Animation(default_framerate=FPS)
+framerate = len(q_path) / DURATION_S
+anim = Animation(default_framerate=framerate)
 for i, q in enumerate(q_path):
-    origins = pc.forward_all_frames(q)[:, :3, 3]
-    caps = pc.link_capsules(q)
     with anim.at_frame(viewer.vis, i) as frame:
-        for k in range(6):
-            frame[f"capsules/cap{k}"].set_transform(_segment_matrix(caps[k, 0], caps[k, 1]))
-            frame[f"links/link{k}"].set_transform(_segment_matrix(origins[k], origins[k + 1]))
-        for k in range(7):
-            M = np.eye(4)
-            M[:3, 3] = origins[k]
-            frame[f"joints/joint{k}"].set_transform(M)
+        for name, tf in viewer.pose_dict(q).items():
+            frame[name].set_transform(tf)
 
 viewer.vis.set_animation(anim)
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(viewer.vis.static_html(), encoding="utf-8")
-print(f"wrote {OUT} ({len(q_path)} frames at {FPS} fps, {OUT.stat().st_size / 1e6:.1f} MB)")
+print(f"wrote {OUT} ({len(q_path)} frames over {DURATION_S:.0f} s, {OUT.stat().st_size / 1e6:.1f} MB)")

@@ -213,12 +213,8 @@ PYBIND11_MODULE(puma_core, m) {
     }, py::arg("q"), py::arg("spheres"), py::arg("boxes"),
     "Smallest link-to-obstacle gap in meters. Negative means collision. +inf if no obstacles.");
 
-    m.def("in_collision", [](const py::array_t<double>& q,
-                             const py::array_t<double>& spheres,
-                             const py::array_t<double>& boxes) {
-        return puma::CapsuleChecker(toObstacles(spheres, boxes)).inCollision(toJoint(q));
-    }, py::arg("q"), py::arg("spheres"), py::arg("boxes"),
-    "True if any link penetrates any obstacle.");
+    m.def("set_link_radius_scale", [](double s) { puma::linkRadiusScale() = s; },
+          py::arg("scale"), "Multiply every link radius by scale (1.0 = nominal).");
 
     m.def("plan_rrt_connect", [](const py::array_t<double>& q_start,
                                  const py::array_t<double>& q_goal,
