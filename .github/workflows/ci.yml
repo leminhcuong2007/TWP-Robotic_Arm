@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libeigen3-dev
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libeigen3-dev python3-numpy
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       - name: Build
@@ -36,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libeigen3-dev clang-tidy
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libeigen3-dev clang-tidy python3-numpy
       - name: Configure (export compile commands)
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
       - name: Run clang-tidy on library sources
