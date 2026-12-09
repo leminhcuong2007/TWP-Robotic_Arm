@@ -1,0 +1,17 @@
+planning success: 10 / 10
+retimed and collision-free: 9 / 10
+
+RRT-Connect iterations           11.7 ± 11.8 (min 1, max 41)
+Raw samples at dq                62 ± 14.7 (min 47, max 95)
+Smoothed vertices                3.3 ± 0.483 (min 3, max 4)
+Smoothed samples (retimed)       221 ± 43.7 (min 199, max 298)
+Raw joint path length (rad)      1.651 ± 0.412 (min 1.257, max 2.617)
+Smoothed joint path length (rad) 1.263 ± 0.107 (min 1.175, max 1.543)
+Reduction from shortcutting (%)  20.83 ± 13.4 (min 1.917, max 41.03)
+Flange path length (m)           0.3185 ± 0.0516 (min 0.2768, max 0.4275)
+Min sampled clearance (mm)       1.794 ± 1.64 (min 0.1353, max 5.123)
+
+max |retimed length - smoothed length| = 2.22e-16 rad
+seed 1 min clearance = 5.12 mm (compare 2.25 mm from check_export_clearance.py)
+
+wrote C:\Users\lemin\Documents\Finished\TWP-Robotic_Arm\results_3_4_planning.csv

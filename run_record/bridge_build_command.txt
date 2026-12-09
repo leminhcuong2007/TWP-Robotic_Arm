@@ -1,0 +1,1 @@
+g++ -std=c++17 -O2 -shared -static -I include -isystem C:/Users/lemin/Documents/UNFINISHED/Ball_Control_ML_Stewart_Plane_ftsio/cpp_core/third_party/eigen C:/Users/lemin/AppData/Local/Python/pythoncore-3.12-64/python312.dll $(python -m pybind11 --includes) bindings/module.cpp build/libpuma_core.a -o bindings_build/puma_core.pyd

@@ -1,0 +1,117 @@
+Internal ctest changing into directory: C:/Users/lemin/Documents/Finished/TWP-Robotic_Arm/build
+Test project C:/Users/lemin/Documents/Finished/TWP-Robotic_Arm/build
+      Start  1: test_kinematics
+ 1/24 Test  #1: test_kinematics ..................   Passed    0.04 sec
+      Start  2: test_ik_fitted
+ 2/24 Test  #2: test_ik_fitted ...................   Passed    0.09 sec
+      Start  3: test_jacobian
+ 3/24 Test  #3: test_jacobian ....................   Passed    0.06 sec
+      Start  4: test_ik_numeric
+ 4/24 Test  #4: test_ik_numeric ..................   Passed    1.13 sec
+      Start  5: test_ik_fitted_special
+ 5/24 Test  #5: test_ik_fitted_special ...........***Failed    0.04 sec
+[PASS] generic_A                    solutions=2
+[PASS] wrist_singular_q5_0          solutions=1
+[PASS] near_singular_q5_1e-10       solutions=1
+[PASS] generic_B_left_shoulder      solutions=2
+[PASS] generic_C_elbow_variant      solutions=4
+[PASS] limit_corner_j1_min          solutions=1
+[PASS] limit_corner_j1_max          solutions=1
+[PASS] limit_corner_j2_min          solutions=5
+[PASS] limit_corner_j2_max          solutions=7
+[PASS] limit_corner_j3_min          solutions=3
+[FAIL] limit_corner_j3_max          solutions=0
+[PASS] limit_corner_j4_min          solutions=2
+[PASS] limit_corner_j4_max          solutions=2
+[PASS] limit_corner_j5_min          solutions=2
+[PASS] limit_corner_j5_max          solutions=1
+[PASS] limit_corner_j6_min          solutions=2
+[PASS] limit_corner_j6_max          solutions=2
+[PASS] unreachable_3m               solutions=0
+[PASS] nan_target                   solutions=0
+
+cases passed: 18 / 19
+FAILURES
+
+      Start  6: test_trajectory
+ 6/24 Test  #6: test_trajectory ..................   Passed    0.07 sec
+      Start  7: test_geometry
+ 7/24 Test  #7: test_geometry ....................   Passed    0.04 sec
+      Start  8: test_geometry_sphere
+ 8/24 Test  #8: test_geometry_sphere .............   Passed    0.04 sec
+      Start  9: test_link_model
+ 9/24 Test  #9: test_link_model ..................   Passed    0.04 sec
+      Start 10: test_capsule_checker
+10/24 Test #10: test_capsule_checker .............***Failed    0.05 sec
+link radius: 0.060000
+mid: 0.2500 -0.0000 0.6000
+u:   -0.0000 -1.0000 0.0000
+sphere centre at gap 0: 0.2500 -0.1100 0.6000
+dist centre to link 2 axis: 0.110000 (expected 0.110000)
+[FAIL] sphere_penetrating_m30mm         got 0.124637107072 expected -0.030000000000
+[FAIL] sphere_penetrating_in_collision
+[FAIL] sphere_penetrating_reports_link_2
+box: clearance 0.12463710707223094 inCollision 0
+[FAIL] sphere_free_p10mm                got 0.125778608392 expected 0.010000000000
+[PASS] sphere_free_not_in_collision
+[FAIL] sphere_touching                  got 0.124923180759 expected 0.000000000000
+[FAIL] box_contains_link                got 0.000000000000 expected -0.060000000000
+[PASS] box_contains_link_in_collision
+[FAIL] min_over_two_obstacles           got 0.124637107072 expected -0.030000000000
+[PASS] no_obstacles_free_inf
+[PASS] clearance_decreases_on_approach
+
+FAILURES (7 failed)
+
+      Start 11: test_collision_trajectory
+11/24 Test #11: test_collision_trajectory ........   Passed    0.06 sec
+      Start 12: test_planning
+12/24 Test #12: test_planning ....................   Passed    0.75 sec
+      Start 13: test_smoothing
+13/24 Test #13: test_smoothing ...................   Passed    0.03 sec
+      Start 14: test_retime
+14/24 Test #14: test_retime ......................   Passed    0.03 sec
+      Start 15: test_obstacle_course
+15/24 Test #15: test_obstacle_course .............   Passed    2.87 sec
+      Start 16: test_allocation
+16/24 Test #16: test_allocation ..................   Passed    0.19 sec
+      Start 17: test_convex_shape
+17/24 Test #17: test_convex_shape ................   Passed    0.04 sec
+      Start 18: test_convex_distance
+18/24 Test #18: test_convex_distance .............   Passed    0.03 sec
+      Start 19: test_compound
+19/24 Test #19: test_compound ....................   Passed    0.04 sec
+      Start 20: test_collision_parts
+20/24 Test #20: test_collision_parts .............   Passed    0.04 sec
+      Start 21: test_grasp_ik
+21/24 Test #21: test_grasp_ik ....................   Passed    0.16 sec
+      Start 22: test_attached_key
+22/24 Test #22: test_attached_key ................***Failed    0.05 sec
+[FAIL] tip_probe_clear_when_not_held
+[PASS] tip_probe_hit_when_held
+[PASS] key_collision_reports_link_5
+tip displacement zero -> p1: 0.5864 m
+[PASS] tip_moves_with_arm
+[PASS] far_obstacle_clear_when_held
+mismatches with the key free: 0 / 200
+[PASS] free_key_matches_capsule_checker
+
+FAILURES (1 failed)
+
+      Start 23: test_bridge_parity
+23/24 Test #23: test_bridge_parity ...............   Passed    0.01 sec
+      Start 24: test_convex_symmetry
+24/24 Test #24: test_convex_symmetry .............   Passed    0.04 sec
+
+88% tests passed, 3 tests failed out of 24
+
+Label Time Summary:
+slow    =   2.87 sec*proc (1 test)
+
+Total Test time (real) =   6.01 sec
+
+The following tests FAILED:
+	  5 - test_ik_fitted_special (Failed)
+	 10 - test_capsule_checker (Failed)
+	 22 - test_attached_key (Failed)
+Errors while running CTest

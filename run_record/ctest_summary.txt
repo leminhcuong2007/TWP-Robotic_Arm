@@ -1,0 +1,5 @@
+The following tests FAILED:
+	  5 - test_ik_fitted_special (Failed)
+	 10 - test_capsule_checker (Failed)
+	 22 - test_attached_key (Failed)
+Errors while running CTest

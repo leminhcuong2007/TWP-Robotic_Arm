@@ -42,6 +42,13 @@ ConvexShape posedPiece(const PartPiece& piece, const FramePoses& f) {
         const std::size_t k = static_cast<std::size_t>(piece.offset + i);
         pts.push_back(applyPose(f[static_cast<std::size_t>(piece.dh_frame)], pointOf(k)));
     }
+    const double eta = envelopeScale();
+    if (eta != 1.0) {
+        Vec3 c = Vec3::Zero();
+        for (const Vec3& p : pts) c += p;
+        c /= static_cast<double>(pts.size());
+        for (Vec3& p : pts) p = c + eta * (p - c);
+    }
     return ConvexShape::makeHull(std::move(pts));
 }
 

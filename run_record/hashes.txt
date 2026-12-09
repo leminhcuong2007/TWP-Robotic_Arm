@@ -1,0 +1,2 @@
+3057d0aa54fac2316ce804c436c0ae3c22f9bcd0b7fba086328f0893915dd396 *bindings_build/puma_core.pyd
+952bb59a29e9aa049fbb858deb7c0021acfeade7b7a9db9905842b46235bf133 *build/libpuma_core.a

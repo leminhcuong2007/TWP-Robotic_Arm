@@ -215,6 +215,9 @@ PYBIND11_MODULE(puma_core, m) {
 
     m.def("set_link_radius_scale", [](double s) { puma::linkRadiusScale() = s; },
           py::arg("scale"), "Multiply every link radius by scale (1.0 = nominal).");
+    
+    m.def("set_envelope_scale", [](double s) { puma::envelopeScale() = s; },
+          py::arg("scale"), "Scale the measured-part envelope about each part's centroid (1.0 = nominal).");
 
     m.def("plan_rrt_connect", [](const py::array_t<double>& q_start,
                                  const py::array_t<double>& q_goal,
@@ -242,11 +245,14 @@ PYBIND11_MODULE(puma_core, m) {
 
     m.def("shortcut_path", [](const py::array_t<double>& path,
                               const py::array_t<double>& spheres,
-                              const py::array_t<double>& boxes) {
+                              const py::array_t<double>& boxes,
+                              double edge_step) {
         const puma::CapsuleChecker chk(toObstacles(spheres, boxes));
-        return fromJointList(puma::shortcutPath(toPath(path), chk));
-    }, py::arg("path"), py::arg("spheres"), py::arg("boxes"),
-    "Random collision-free shortcuts. Returns the surviving vertices, shape (n, 6).");
+        puma::SmoothOptions o;
+        o.edge_step = edge_step;
+        return fromJointList(puma::shortcutPath(toPath(path), chk, o));
+    }, py::arg("path"), py::arg("spheres"), py::arg("boxes"), py::arg("edge_step") = 0.02,
+    "Random collision-free shortcuts at edge_step (inf-norm). Returns the surviving vertices, shape (n, 6).");
 
     m.def("retime_waypoints", [](const py::array_t<double>& waypoints,
                                  std::size_t steps,
