@@ -38,8 +38,8 @@ Vec3 pointOf(std::size_t i) {
 ConvexShape posedPiece(const PartPiece& piece, const FramePoses& f) {
     std::vector<Vec3> pts;
     pts.reserve(static_cast<std::size_t>(piece.count));
-    for (int i = 0; i < piece.count; ++i) {
-        const std::size_t k = static_cast<std::size_t>(piece.offset + i);
+    for (std::size_t i = 0; i < static_cast<std::size_t>(piece.count); ++i) {
+        const std::size_t k = static_cast<std::size_t>(piece.offset) + i;
         pts.push_back(applyPose(f[static_cast<std::size_t>(piece.dh_frame)], pointOf(k)));
     }
     const double eta = envelopeScale();
@@ -69,7 +69,7 @@ std::vector<Vec3> measuredPieceCentroids(const JointVector& q) {
             const std::size_t k = static_cast<std::size_t>(piece.offset + i);
             sum += applyPose(f[static_cast<std::size_t>(piece.dh_frame)], pointOf(k));
         }
-        out.push_back(sum / static_cast<double>(piece.count));
+        out.emplace_back(sum / static_cast<double>(piece.count));
     }
     return out;
 }

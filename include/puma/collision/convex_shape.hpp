@@ -1,8 +1,9 @@
 #pragma once
 
 #include <vector>
-
+#include <cstdint>
 #include "puma/collision/geometry.hpp"
+
 
 namespace puma {
 
@@ -23,7 +24,7 @@ public:
     Vec3 support(const Vec3& dir) const;
 
 private:
-    enum class Kind { Sphere, Capsule, Box, Hull, Union };
+    enum class Kind : std::uint8_t { Sphere, Capsule, Box, Hull, Union };
 
     Kind kind_ = Kind::Hull;
     Vec3 p0_ = Vec3::Zero();   // sphere center, or capsule endpoint a

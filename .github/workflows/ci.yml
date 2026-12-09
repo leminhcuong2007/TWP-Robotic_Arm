@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libeigen3-dev
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libeigen3-dev python3-numpy
       - name: Configure with sanitizers
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPUMA_SANITIZE=ON
       - name: Build
@@ -48,7 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libeigen3-dev
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libeigen3-dev python3-numpy
       - name: Configure with benchmarks
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPUMA_BUILD_BENCHMARKS=ON
       - name: Build benchmarks
