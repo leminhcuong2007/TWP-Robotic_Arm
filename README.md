@@ -66,6 +66,14 @@ Conventions, units, and the DH table are in [`docs/conventions.md`](docs/convent
 - The bridge was built and tested on Windows with MinGW and Python 3.12. Linux builds of
   the bridge use the command below and have not been verified in CI yet.
 
+**Known failing tests (disabled in CI)**
+- `test_ik_fitted_special`: `limit_corner_j3_max` returns 0 solutions. The solver returns three valid
+  solutions for this target when called directly, so the cause is in the test path, not yet isolated.
+- `test_attached_key`: `tip_probe_clear_when_not_held` reports a collision for the free key at one
+  or more poses. The held-key and capsule-consistency checks pass.
+
+These are disabled with `DISABLED TRUE` in `CMakeLists.txt`. Re-enable by deleting that line.
+
 ## Requirements
 
 - C++17 compiler: GCC 11 or newer, or Clang.
