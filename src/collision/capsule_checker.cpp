@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <utility>
@@ -39,7 +40,7 @@ ConvexShape posedPiece(const PartPiece& piece, const FramePoses& f) {
     std::vector<Vec3> pts;
     pts.reserve(static_cast<std::size_t>(piece.count));
     for (std::size_t i = 0; i < static_cast<std::size_t>(piece.count); ++i) {
-        const std::size_t k = static_cast<std::size_t>(piece.offset) + i;
+        const std::size_t k = static_cast<std::size_t>(piece.offset) + static_cast<std::size_t>(i);
         pts.push_back(applyPose(f[static_cast<std::size_t>(piece.dh_frame)], pointOf(k)));
     }
     const double eta = envelopeScale();
@@ -57,6 +58,60 @@ ConvexShape obstacleShape(const Obstacle& o) {
     return ConvexShape::makeBox(std::get<Box>(o));
 }
 
+// Support of the Minkowski difference a - b in direction d, projected on d.
+// For unit d this is the distance from the origin to the supporting plane of a - b.
+double supportAlong(const ConvexShape& a, const ConvexShape& b, const Vec3& d) {
+    return (a.support(d) - b.support(-d)).dot(d);
+}
+
+// Penetration depth for overlapping shapes: the smallest distance from the origin to the
+// boundary of a - b. That equals the minimum of supportAlong over unit directions.
+// Sampled on a Fibonacci sphere, then refined by a shrinking local search.
+double penetrationDepth(const ConvexShape& a, const ConvexShape& b) {
+    constexpr int kSamples = 256;
+    const double golden = 3.14159265358979323846 * (3.0 - std::sqrt(5.0));
+
+    Vec3 best_dir = Vec3::UnitX();
+    double best = std::numeric_limits<double>::infinity();
+    for (int i = 0; i < kSamples; ++i) {
+        const double z = 1.0 - 2.0 * (i + 0.5) / kSamples;
+        const double r = std::sqrt(std::max(0.0, 1.0 - z * z));
+        const double phi = golden * i;
+        const Vec3 d(r * std::cos(phi), r * std::sin(phi), z);
+        const double v = supportAlong(a, b, d);
+        if (v < best) {
+            best = v;
+            best_dir = d;
+        }
+    }
+
+    // Local refinement: try small tilts of the current direction, keep any that improve.
+    double step = 0.1;
+    while (step > 1e-7) {
+        bool improved = false;
+        const Vec3 axes[3] = {Vec3::UnitX(), Vec3::UnitY(), Vec3::UnitZ()};
+        for (const Vec3& ax : axes) {
+            for (double s : {step, -step}) {
+                const Vec3 cand = (best_dir + s * ax).normalized();
+                const double v = supportAlong(a, b, cand);
+                if (v < best) {
+                    best = v;
+                    best_dir = cand;
+                    improved = true;
+                }
+            }
+        }
+        if (!improved) step *= 0.5;
+    }
+    return best;
+}
+
+// Signed gap between two convex shapes: positive when separated, negative depth when overlapping.
+double signedGap(const ConvexShape& a, const ConvexShape& b) {
+    if (convexIntersect(a, b)) return -penetrationDepth(a, b);
+    return convexDistance(a, b);
+}
+
 }  // namespace
 
 std::vector<Vec3> measuredPieceCentroids(const JointVector& q) {
@@ -66,7 +121,7 @@ std::vector<Vec3> measuredPieceCentroids(const JointVector& q) {
     for (const PartPiece& piece : kPartPieces) {
         Vec3 sum = Vec3::Zero();
         for (int i = 0; i < piece.count; ++i) {
-            const std::size_t k = static_cast<std::size_t>(piece.offset + i);
+            const std::size_t k = static_cast<std::size_t>(piece.offset) + static_cast<std::size_t>(i);
             sum += applyPose(f[static_cast<std::size_t>(piece.dh_frame)], pointOf(k));
         }
         out.emplace_back(sum / static_cast<double>(piece.count));
@@ -106,7 +161,7 @@ double CapsuleChecker::clearance(const JointVector& q) const {
     for (const PartPiece& piece : kPartPieces) {
         const ConvexShape shape = posedPiece(piece, f);
         for (const Obstacle& o : obs_)
-            best = std::min(best, convexDistance(shape, obstacleShape(o)));
+            best = std::min(best, signedGap(shape, obstacleShape(o)));
     }
     return best;
 }
