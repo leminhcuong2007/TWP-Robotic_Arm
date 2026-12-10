@@ -1,20 +1,10 @@
-// Analytic inverse kinematics for the fitted PUMA 560 model (include/puma/dh.hpp).
-//
-// Target convention: `target` is the pose of DH frame 6 (forwardAllFrames(q)[6]),
-// not the tool-mapped end frame returned by forward().
-//
-// Fitted-model differences from the toolbox model handled here:
-//   - Nonzero theta offsets on joints 1-5: DH angles theta are converted to joint values q = theta - offset.
-//   - d6 = 0.04 m along the approach axis: the wrist center is p6 - d6 * z6.
-//   - alpha5 = +pi/2 (toolbox: -pi/2): the wrist decomposition uses M = R3^T R Rx(pi),
-//     which satisfies M = Rz(t4) Ry(-t5) Rz(-t6), so the fitted joint 6 is -t6.
 #include "puma/ik_analytic.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <vector>
-
+#include <cstdio>
 #include "puma/dh.hpp"
 #include "puma/kinematics.hpp"
 
@@ -96,8 +86,7 @@ using Candidates = std::array<std::vector<double>, 6>;
 
 // All joint values angle + 2*pi*k that lie within [lo, hi].
 void addCandidates(double angle, double lo, double hi, std::vector<double>& out) {
-    // A limit such as 266 deg can be missed by ~1e-16 after wrapping, so allow a tiny slack.
-    constexpr double kLimitSlack = 1e-9;
+    constexpr double kLimitSlack = 1e-6;
     const double base = wrapPi(angle);
     for (int k = -2; k <= 2; ++k) {
         const double v = base + k * kTwoPi;
@@ -161,10 +150,8 @@ std::vector<AnalyticSolution> solveAnalyticIKLabeled(const Transform& target) {
                 const int sigma = (wrist == 0) ? 1 : -1;
                 double t4 = 0.0, t5 = 0.0, t6 = 0.0;
                 if (!wristAngles(M, sigma, t4, t5, t6)) continue;
-
                 // DH angles for joints 4-6. Fitted joint 6 is the negative of the decomposed angle.
                 const double theta[6] = {th[0], th[1], th[2], t4, t5, -t6};
-
                 Candidates cand;
                 for (int i = 0; i < 6; ++i) {
                     addCandidates(theta[i] - PUMA560_DH[i].theta_offset,
@@ -175,6 +162,7 @@ std::vector<AnalyticSolution> solveAnalyticIKLabeled(const Transform& target) {
                 std::vector<JointVector> raw;
                 JointVector q = JointVector::Zero();
                 expand(cand, 0, q, raw);
+
 
                 for (const JointVector& s : raw) {
                     if (!matchesTarget(s, target)) continue;

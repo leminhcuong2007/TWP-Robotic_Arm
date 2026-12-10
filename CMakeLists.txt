@@ -86,6 +86,7 @@ add_dependencies(puma_core puma_collision_parts)
 enable_testing()
 
 set(PUMA_TESTS
+    test_measured_parts
     test_kinematics
     test_ik_fitted
     test_jacobian

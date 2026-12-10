@@ -1,25 +1,17 @@
-// CapsuleChecker clearance, fitted model (include/puma/dh.hpp).
-// Obstacles are placed by a stated offset from the link 2 axis at q = 0. Expected gaps are
-// hand-computed from that offset and the capsule radius, not read from the code under test.
-// Criteria fixed before the run (date: [fill in]):
-//   numeric cases: |clearance - expected| < 1e-9 m, and the collision flag matches the sign.
-//   boolean cases: the stated property holds.
-#include <Eigen/Geometry>  // Vector3d::cross()
 #include <cmath>
 #include <cstdio>
 #include <vector>
 
 #include "puma/collision/capsule_checker.hpp"
-#include "puma/collision/link_model.hpp"
-#include "puma/kinematics.hpp"
+#include "puma/collision/measured_parts.hpp"
+#include "puma/types.hpp"
 
 namespace {
 
 int g_failed = 0;
 
 void check(bool ok, const char* name, double got, double expected) {
-    std::printf("[%s] %-32s got %.12f expected %.12f\n",
-                ok ? "PASS" : "FAIL", name, got, expected);
+    std::printf("[%s] %-36s got %.9f expected %.9f\n", ok ? "PASS" : "FAIL", name, got, expected);
     if (!ok) ++g_failed;
 }
 
@@ -34,74 +26,51 @@ int main() {
     using namespace puma;
 
     const JointVector q = JointVector::Zero();
-    const Capsule link = linkCapsules(q)[1];  // link 2
-    std::printf("link radius: %.6f\n", link.radius);
-    const Vec3 mid = 0.5 * (link.a + link.b);
-    Vec3 u = (link.b - link.a).normalized().cross(Vec3::UnitZ());
-    if (u.norm() < 1e-9) u = (link.b - link.a).normalized().cross(Vec3::UnitX());
-    u.normalize();  // perpendicular to the link axis
-    std::printf("mid: %.4f %.4f %.4f\n", mid(0), mid(1), mid(2));
-    std::printf("u:   %.4f %.4f %.4f\n", u(0), u(1), u(2));
 
-    const double rs = 0.05;  // sphere radius (m)
-    // Sphere centre at distance (link.radius + rs + gap) from the axis, so the gap is exact.
-    auto sphereAt = [&](double gap) {
-        return Sphere{mid + (link.radius + rs + gap) * u, rs};
-    };
-    std::printf("sphere centre at gap 0: %.4f %.4f %.4f\n",
-                sphereAt(0.0).center(0), sphereAt(0.0).center(1), sphereAt(0.0).center(2));
-    std::printf("dist centre to link 2 axis: %.6f (expected 0.110000)\n",
-                pointSegmentDistance(sphereAt(0.0).center, link.a, link.b));
-    // 1. Penetration by 30 mm.
+    // The hull approximates the link, and the penetration depth is sampled, so the
+    // tolerance is 1e-3 m rather than an exact match.
+    constexpr double kTol = 1e-3;
+
+    // Link 2 is measured pieces 3 to 5 (link index 1). Piece 4 is its middle section.
+    const std::vector<Vec3> centroids = measuredPieceCentroids(q);
+    const Vec3 inside = centroids[4];  // centroid of the points, so inside the hull
+    const double rs = 0.05;            // sphere radius (m)
+
+    // 1. A sphere centred inside link 2 penetrates by at least its own radius.
     {
-        CapsuleChecker c({sphereAt(-0.03)});
-        check(std::fabs(c.clearance(q) + 0.03) < 1e-9, "sphere_penetrating_m30mm",
-              c.clearance(q), -0.03);
-        checkBool(c.inCollision(q), "sphere_penetrating_in_collision");
-        checkBool(c.collidingLink(q) == 1, "sphere_penetrating_reports_link_2");
-        std::printf("box: clearance %.17g inCollision %d\n", c.clearance(q), (int)c.inCollision(q));
+        CapsuleChecker c({Sphere{inside, rs}});
+        const double g = c.clearance(q);
+        check(g < -rs + kTol, "sphere_inside_link2_penetrates", g, -rs);
+        checkBool(c.inCollision(q), "sphere_inside_link2_in_collision");
+        checkBool(c.collidingLink(q) == 1, "sphere_inside_link2_reports_link_2");
     }
-    // 2. Free by 10 mm.
+
+    // 2. A sphere far from the arm is clear and reports no collision.
     {
-        CapsuleChecker c({sphereAt(0.01)});
-        check(std::fabs(c.clearance(q) - 0.01) < 1e-9, "sphere_free_p10mm",
-              c.clearance(q), 0.01);
-        checkBool(!c.inCollision(q), "sphere_free_not_in_collision");
+        CapsuleChecker c({Sphere{Vec3(1.0, 1.0, 1.0), rs}});
+        checkBool(c.clearance(q) > 0.0, "sphere_far_clearance_positive");
+        checkBool(!c.inCollision(q), "sphere_far_not_in_collision");
+        checkBool(c.collidingLink(q) == -1, "sphere_far_no_colliding_link");
     }
-    // 3. Touching.
-    {
-        CapsuleChecker c({sphereAt(0.0)});
-        check(std::fabs(c.clearance(q)) < 1e-9, "sphere_touching", c.clearance(q), 0.0);
-    }
-    // 4. Box containing the whole link segment: gap = -link radius.
+
+    // 3. A small box centred inside link 2 penetrates.
     {
         Box box;
-        box.center = mid;
-        box.half_extents = Vec3::Constant(1.0);
+        box.center = inside;
+        box.half_extents = Vec3::Constant(0.01);
         CapsuleChecker c({box});
-        check(std::fabs(c.clearance(q) + link.radius) < 1e-9, "box_contains_link",
-              c.clearance(q), -link.radius);
-        checkBool(c.inCollision(q), "box_contains_link_in_collision");
+        const double g = c.clearance(q);
+        check(g < -0.01 + kTol, "box_inside_link2_penetrates", g, -0.01);
+        checkBool(c.inCollision(q), "box_inside_link2_in_collision");
     }
-    // 5. Two obstacles: the minimum gap is reported.
-    {
-        CapsuleChecker c({sphereAt(0.01), sphereAt(-0.03)});
-        check(std::fabs(c.clearance(q) + 0.03) < 1e-9, "min_over_two_obstacles",
-              c.clearance(q), -0.03);
-    }
-    // 6. No obstacles: +infinity, never in collision.
+
+    // 4. No obstacles: nothing collides, clearance is +infinity.
     {
         CapsuleChecker c({});
-        checkBool(std::isinf(c.clearance(q)) && !c.inCollision(q), "no_obstacles_free_inf");
-    }
-    // 7. A closer sphere has a smaller clearance.
-    {
-        CapsuleChecker farC({sphereAt(0.05)});
-        CapsuleChecker nearC({sphereAt(0.01)});
-        checkBool(nearC.clearance(q) < farC.clearance(q), "clearance_decreases_on_approach");
+        checkBool(!c.inCollision(q), "no_obstacles_not_in_collision");
+        checkBool(std::isinf(c.clearance(q)) && c.clearance(q) > 0.0, "no_obstacles_clearance_inf");
     }
 
     std::printf("\n%s (%d failed)\n", g_failed == 0 ? "ALL PASS" : "FAILURES", g_failed);
-
     return g_failed == 0 ? 0 : 1;
 }

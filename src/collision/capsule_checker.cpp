@@ -40,7 +40,7 @@ ConvexShape posedPiece(const PartPiece& piece, const FramePoses& f) {
     std::vector<Vec3> pts;
     pts.reserve(static_cast<std::size_t>(piece.count));
     for (std::size_t i = 0; i < static_cast<std::size_t>(piece.count); ++i) {
-        const std::size_t k = static_cast<std::size_t>(piece.offset) + static_cast<std::size_t>(i);
+        const std::size_t k = static_cast<std::size_t>(piece.offset) + i;
         pts.push_back(applyPose(f[static_cast<std::size_t>(piece.dh_frame)], pointOf(k)));
     }
     const double eta = envelopeScale();

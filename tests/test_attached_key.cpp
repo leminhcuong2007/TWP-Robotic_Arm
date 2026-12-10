@@ -37,6 +37,8 @@ int main() {
         const std::vector<Obstacle> probe = {Sphere{tip, 0.0005}};
         const GraspChecker free_key(probe, false);
         const GraspChecker held_key(probe, true);
+        std::printf("pose %d free clearance %.6f colliding_link %d\n",
+            (int)(&q - &poses[0]), free_key.clearance(q), free_key.collidingLink(q));
         if (free_key.inCollision(q)) tip_free = false;
         if (!held_key.inCollision(q)) tip_hit = false;
         if (held_key.collidingLink(q) != 5) tip_link = false;
