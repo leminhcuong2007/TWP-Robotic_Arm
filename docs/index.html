@@ -787,6 +787,10 @@ async function playSteps(steps, kc, B) {
   keyMesh.matrixAutoUpdate = false;
   const free = new THREE.Matrix4().makeTranslation(kc[0], kc[1], kc[2]);
   timerStart();
+  replaySteps = steps; replayKc = kc; replayB = B;
+  $('replaySlider').max = steps.length - 1;
+  setReplayEnabled(false);
+  let k = -1;
   for (const s of steps) {
     pose(s.q);
     keyMesh.matrix.copy(s.attached ? frames(s.q).joint7.clone().multiply(TOUCH_T) : free);
@@ -796,17 +800,21 @@ async function playSteps(steps, kc, B) {
       $(`v${i}`).textContent = (v / RAD).toFixed(1) + ' deg';
     });
     render();
+    replaySet(++k);
     const base = s.slow ? PLAY.slow : PLAY.fast;
     await new Promise(r => setTimeout(r, base / brakeFactor(s.q, B, s.attached)));
   }
   timerStop();
+  setReplayEnabled(true);
 }
 
 let pathLines = [];
+let pathVisible = true;
 function drawPath(qs, color) {
   const pts = qs.map(q => new THREE.Vector3().setFromMatrixPosition(frames(q).joint7));
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
                               new THREE.LineBasicMaterial({ color }));
+  line.visible = pathVisible;
   scene.add(line);
   pathLines.push(line);
 }
@@ -815,6 +823,7 @@ async function runTask() {
   if (planning) return;
   planning = true;
   pathLines.forEach(l => { scene.remove(l); l.geometry.dispose(); });
+  clearReplay();
   pathLines = [];
   $('runTask').disabled = true;
   try {
@@ -882,6 +891,71 @@ async function runTask() {
   };
   $('runTask').after(b);
 }
+{
+  const b = document.createElement('button');
+  b.textContent = 'Hide lines';
+  b.onclick = () => {
+    pathVisible = !pathVisible;
+    pathLines.forEach(l => { l.visible = pathVisible; });
+    b.textContent = pathVisible ? 'Hide lines' : 'Show lines';
+    render();
+  };
+  $('runTask').after(b);
+}
+// ---- replay: the path from the last successful run, scrubbed by the slider ----
+let replaySteps = null, replayKc = null, replayB = null;
+function setReplayEnabled(on) {
+  $('replaySlider').disabled = !on;
+  $('replayBtn').disabled = !on;
+}
+function clearReplay() {
+  replaySteps = null;
+  $('replaySlider').max = 0;
+  $('replaySlider').value = 0;
+  $('replayLabel').textContent = '-';
+  setReplayEnabled(false);
+}
+function replaySet(k) {
+  $('replaySlider').value = k;
+  $('replayLabel').textContent = `${k + 1} / ${replaySteps.length}`;
+}
+function showFrame(k) {
+  const s = replaySteps[k];
+  const keyMesh = sceneryGroup.children[0];
+  keyMesh.matrixAutoUpdate = false;
+  pose(s.q);
+  keyMesh.matrix.copy(s.attached
+    ? frames(s.q).joint7.clone().multiply(TOUCH_T)
+    : new THREE.Matrix4().makeTranslation(replayKc[0], replayKc[1], replayKc[2]));
+  s.q.forEach((v, j) => {
+    JOINTS[j].value = v / RAD;
+    $(`s${j}`).value = v / RAD;
+    $(`v${j}`).textContent = (v / RAD).toFixed(1) + ' deg';
+  });
+  render();
+  replaySet(k);
+}
+{
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = '<button id="replayBtn" disabled>Replay</button>' +
+    ' <input id="replaySlider" type="range" min="0" max="0" value="0" disabled style="flex:1">' +
+    ' <span id="replayLabel" style="min-width:80px;text-align:right">-</span>';
+  $('runTask').parentNode.after(row);
+  $('replaySlider').oninput = e => showFrame(+e.target.value);
+  $('replayBtn').onclick = async () => {
+    if (planning || !replaySteps) return;
+    planning = true;
+    $('runTask').disabled = true;
+    try {
+      await playSteps(replaySteps, replayKc, replayB);
+    } finally {
+      planning = false;
+      $('runTask').disabled = false;
+    }
+  };
+}
+
 setAll(DATA.home);
 </script>
 </body>
